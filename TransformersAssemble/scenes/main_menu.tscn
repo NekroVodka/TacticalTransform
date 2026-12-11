@@ -1,0 +1,387 @@
+[gd_scene load_steps=2 format=3 uid="uid://d2m8k4n6p1qrs"]
+
+[ext_resource type="Script" path="res://scripts/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0392157, 0.0627451, 0.12549, 1)
+
+[node name="BackgroundAccent" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.55
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.101961, 0.0588235, 0.0784314, 0.35)
+
+[node name="DecorTop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 4.0
+grow_horizontal = 2
+color = Color(0.8, 0.8, 0.8, 0.15)
+
+[node name="DecorBottom" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+color = Color(0.8, 0.8, 0.8, 0.15)
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 60
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 60
+theme_override_constants/margin_bottom = 40
+
+[node name="RootVBox" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Header" type="VBoxContainer" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="MarginContainer/RootVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
+text = "TRANSFORMERS: ASSEMBLE"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="MarginContainer/RootVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "TACTICAL BATTLEFIELD COMMAND"
+horizontal_alignment = 1
+
+[node name="FactionLabel" type="Label" parent="MarginContainer/RootVBox/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Faction: Autobots"
+horizontal_alignment = 1
+
+[node name="CenterArea" type="CenterContainer" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PanelsStack" type="Control" parent="MarginContainer/RootVBox/CenterArea"]
+custom_minimum_size = Vector2(560, 420)
+layout_mode = 2
+
+[node name="MainPanel" type="PanelContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MenuTitle" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "MAIN MENU"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+
+[node name="PlayButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "PLAY"
+
+[node name="OptionsButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "OPTIONS"
+
+[node name="QuitButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "QUIT"
+
+[node name="FactionSectionLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "SELECT FACTION (COSMETIC)"
+horizontal_alignment = 1
+
+[node name="FactionButtons" type="HBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="AutobotsButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox/FactionButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AUTOBOTS"
+
+[node name="DecepticonsButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/MainPanel/MainVBox/FactionButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "DECEPTICONS"
+
+[node name="PlayPanel" type="PanelContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PlayVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="PlayTitle" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "PLAY"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+
+[node name="CampaignButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "CAMPAIGN"
+
+[node name="VsAIButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "VS AI"
+
+[node name="OnlineButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "ONLINE BATTLE"
+
+[node name="Spacer2" type="Control" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PlayBackButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/PlayPanel/PlayVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "BACK"
+
+[node name="OptionsPanel" type="PanelContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OptionsVBox" type="VBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="OptionsTitle" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "OPTIONS"
+horizontal_alignment = 1
+
+[node name="AudioHeader" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Audio"
+
+[node name="MasterRow" type="HBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MasterLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Master Volume"
+
+[node name="MasterSlider" type="HSlider" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MasterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="MasterValueLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicRow" type="HBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MusicLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Music Volume"
+
+[node name="MusicSlider" type="HSlider" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MusicRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 0.8
+
+[node name="MusicValueLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 0)
+layout_mode = 2
+text = "80%"
+horizontal_alignment = 2
+
+[node name="SFXRow" type="HBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SFXLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/SFXRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "SFX Volume"
+
+[node name="SFXSlider" type="HSlider" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/SFXRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 0.8
+
+[node name="SFXValueLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/SFXRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(50, 0)
+layout_mode = 2
+text = "80%"
+horizontal_alignment = 2
+
+[node name="Separator" type="HSeparator" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+
+[node name="VideoHeader" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Video"
+
+[node name="FullscreenCheck" type="CheckBox" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Fullscreen"
+
+[node name="VSyncCheck" type="CheckBox" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "VSync"
+
+[node name="ResolutionRow" type="HBoxContainer" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResolutionLabel" type="Label" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/ResolutionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Resolution"
+
+[node name="ResolutionOption" type="OptionButton" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox/ResolutionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Spacer2" type="Control" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="OptionsBackButton" type="Button" parent="MarginContainer/RootVBox/CenterArea/PanelsStack/OptionsPanel/OptionsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "BACK"
+
+[node name="Footer" type="VBoxContainer" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StatusLabel" type="Label" parent="MarginContainer/RootVBox/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+
+[node name="VersionLabel" type="Label" parent="MarginContainer/RootVBox/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Prototype v0.1 - Godot 4.7"
+horizontal_alignment = 1

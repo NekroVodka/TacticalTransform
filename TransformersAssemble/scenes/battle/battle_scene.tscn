@@ -1,0 +1,243 @@
+[gd_scene format=3 uid="uid://c4b7t2n8m1xqe"]
+
+[ext_resource type="Script" uid="uid://s1pwt4t1hovn" path="res://scripts/battle/battle_scene.gd" id="1_battle"]
+[ext_resource type="Script" uid="uid://cow2tk6c2cwxh" path="res://scripts/board/board_manager.gd" id="2_board"]
+[ext_resource type="Script" uid="uid://bd0b62g4epo01" path="res://scripts/board/hex_grid.gd" id="3_grid"]
+[ext_resource type="Script" uid="uid://bax54cyqjkcm7" path="res://scripts/camera/tactical_camera.gd" id="4_camera"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.16, 0.2, 0.28, 1)
+sky_horizon_color = Color(0.35, 0.36, 0.42, 1)
+ground_bottom_color = Color(0.08, 0.08, 0.1, 1)
+ground_horizon_color = Color(0.2, 0.2, 0.24, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 2
+ambient_light_color = Color(0.65, 0.7, 0.8, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ground"]
+albedo_color = Color(0.18, 0.2, 0.17, 1)
+metallic = 0.05
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+material = SubResource("StandardMaterial3D_ground")
+size = Vector2(120, 90)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_unit"]
+radius = 0.35
+height = 1.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_unit"]
+albedo_color = Color(0.82, 0.2, 0.2, 1)
+metallic = 0.35
+roughness = 0.45
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_unit"]
+radius = 0.4
+height = 1.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_marker"]
+top_radius = 0.35
+bottom_radius = 0.45
+height = 0.05
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
+albedo_color = Color(1, 0.85, 0.2, 0.8)
+emission_enabled = true
+emission = Color(1, 0.8, 0.2, 1)
+emission_energy_multiplier = 0.8
+
+[node name="BattleScene" type="Node3D" unique_id=1189034302]
+script = ExtResource("1_battle")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1774564947]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=926088706]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 20, 0)
+light_energy = 1.4
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=978520907]
+transform = Transform3D(-0.707107, 0.5, -0.5, 0, 0.707107, 0.707107, 0.707107, 0.5, -0.5, 0, 10, 0)
+light_color = Color(0.7, 0.8, 1, 1)
+light_energy = 0.35
+
+[node name="TerrainSurface" type="MeshInstance3D" parent="." unique_id=1369437771]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="BoardManager" type="Node3D" parent="." unique_id=1770277486]
+unique_name_in_owner = true
+script = ExtResource("2_board")
+
+[node name="HexGrid" type="Node3D" parent="BoardManager" unique_id=562232614]
+unique_name_in_owner = true
+script = ExtResource("3_grid")
+hex_size = 1.15
+
+[node name="TacticalCamera" type="Node3D" parent="." unique_id=1514231386]
+unique_name_in_owner = true
+script = ExtResource("4_camera")
+
+[node name="Camera3D" type="Camera3D" parent="TacticalCamera" unique_id=1443178829]
+transform = Transform3D(1, 0, 0, 0, 0.642788, 0.766044, 0, -0.766044, 0.642788, 0, 18, 18)
+current = true
+fov = 45.0
+near = 0.1
+far = 200.0
+
+[node name="PrototypeUnit" type="Node3D" parent="." unique_id=383399830]
+unique_name_in_owner = true
+
+[node name="Mesh" type="MeshInstance3D" parent="PrototypeUnit" unique_id=1487926072]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("CapsuleMesh_unit")
+surface_material_override/0 = SubResource("StandardMaterial3D_unit")
+
+[node name="FacingIndicator" type="MeshInstance3D" parent="PrototypeUnit" unique_id=1275182078]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.4, 0, 0.8, -0.45)
+mesh = SubResource("CapsuleMesh_unit")
+[node name="PickBody" type="StaticBody3D" parent="PrototypeUnit"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PrototypeUnit/PickBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("CapsuleShape3D_unit")
+
+
+[node name="SelectionMarker" type="MeshInstance3D" parent="." unique_id=954628895]
+unique_name_in_owner = true
+visible = false
+mesh = SubResource("CylinderMesh_marker")
+surface_material_override/0 = SubResource("StandardMaterial3D_marker")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=519336047]
+
+[node name="HUDMargin" type="MarginContainer" parent="UI" unique_id=2011854490]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="RootVBox" type="VBoxContainer" parent="UI/HUDMargin" unique_id=647178829]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TopBar" type="HBoxContainer" parent="UI/HUDMargin/RootVBox" unique_id=1802054195]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=2026160550]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "TACTICAL BOARD PROTOTYPE"
+
+[node name="ToggleCoordsButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=618083579]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Tile IDs: ON"
+
+[node name="ResetCameraButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=852723857]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 36)
+layout_mode = 2
+text = "Reset Camera"
+
+[node name="BackButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=1387271984]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Back to Menu"
+
+[node name="ModeLabel" type="Label" parent="UI/HUDMargin/RootVBox" unique_id=379079540]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Mode:"
+
+[node name="Middle" type="HBoxContainer" parent="UI/HUDMargin/RootVBox" unique_id=160635103]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="LeftPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox/Middle" unique_id=312626218]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="LeftVBox" type="VBoxContainer" parent="UI/HUDMargin/RootVBox/Middle/LeftPanel" unique_id=110354038]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TileInfoTitle" type="Label" parent="UI/HUDMargin/RootVBox/Middle/LeftPanel/LeftVBox" unique_id=1431347341]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Tile Info"
+
+[node name="TileInfoLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/Middle/LeftPanel/LeftVBox" unique_id=162752315]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "Select a tile."
+fit_content = true
+scroll_active = false
+
+[node name="Spacer" type="Control" parent="UI/HUDMargin/RootVBox/Middle" unique_id=1914154283]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox/Middle" unique_id=452716702]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+
+[node name="RightVBox" type="VBoxContainer" parent="UI/HUDMargin/RootVBox/Middle/RightPanel" unique_id=1566513526]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UnitInfoTitle" type="Label" parent="UI/HUDMargin/RootVBox/Middle/RightPanel/RightVBox" unique_id=2037858569]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Unit Info"
+
+[node name="UnitInfoLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/Middle/RightPanel/RightVBox" unique_id=287559454]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "No unit selected."
+fit_content = true
+scroll_active = false
+
+[node name="BottomPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204000]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BottomVBox" type="VBoxContainer" parent="UI/HUDMargin/RootVBox/BottomPanel" unique_id=456625810]
+layout_mode = 2
+
+[node name="ControlsLabel" type="Label" parent="UI/HUDMargin/RootVBox/BottomPanel/BottomVBox" unique_id=1694827561]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Controls"
+
+[node name="StatusLabel" type="Label" parent="UI/HUDMargin/RootVBox/BottomPanel/BottomVBox" unique_id=1923858125]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Status"
