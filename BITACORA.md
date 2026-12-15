@@ -110,6 +110,17 @@ Archivos corregidos: `TransformersAssemble/scripts/units/unit.gd`, `Transformers
    - La ocupación de hexes se actualiza (`is_occupied`).
 3. Corregir errores de ejecución si los hay.
 
+## 8. Grupo B — ERRORS Y CORRECCIONES (2026-12-15)
+
+Al abrir Godot 4.7 aparecieron estos errores de parse:
+
+| Error | Causa raíz | Corrección aplicada |
+|-------|------------|---------------------|
+| `game_state.gd:28 - Variable "game_ended" has the same name as a previously declared signal` | `signal game_ended` y `var game_ended` tenían el mismo nombre. | Señal renombrada a `game_ended_signal`; variable renombrada a `_game_ended`. Todas las referencias internas actualizadas. |
+| `battle_scene.gd:160 - Unexpected "?" in source. If you want a ternary operator, use "truthy_value if true_condition else falsy_value"` | Se usó ternario estilo C `cond ? a : b` en lugar de GDScript `a if cond else b`. | Corregido a `var base: HexTile = base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2`. |
+| `battle_scene.gd:80,81 - Expected end of statement after expression, found ":" instead` | Declaraciones `base_tile_p1 := ...` con `:=` ambiguas en ese contexto. | Cambiado a `var base_tile_p1: HexTile = ...` y `var base_tile_p2: HexTile = ...`. |
+| `battle_scene.gd` - conexión de señal | `GameState.game_ended.connect(...)` referenciaba la señal antigua. | Cambiado a `GameState.game_ended_signal.connect(_on_game_ended)`. |
+
 ## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
 
 **Objetivo:** Implementar el sistema de Timeline de Gundam Assemble (2 Phases × 10 espacios, orden de activación por pista, despliegue desde Base, costes de TL). Sustituir la selección libre de unidades por activación regulada por GameState.

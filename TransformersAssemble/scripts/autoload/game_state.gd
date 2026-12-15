@@ -10,7 +10,7 @@ signal timeline_space_changed(space: int, phase: int)
 signal unit_activated(unit: Unit)
 signal activation_ended(unit: Unit)
 signal vp_changed(player_id: int, vp: int)
-signal game_ended(winner_player_id: int)
+signal game_ended_signal(winner_player_id: int)
 
 # --- Configuración ---
 const TIMELINE_SPACES_PER_PHASE: int = 10
@@ -25,7 +25,7 @@ var vp_player_1: int = 0
 var vp_player_2: int = 0
 var units: Array[Unit] = []
 var game_log: Array[String] = []
-var game_ended: bool = false
+var _game_ended: bool = false
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -83,7 +83,7 @@ func _order_units_same_space(units_on_space: Array[Unit]) -> Array[Unit]:
 
 func get_next_activating_unit() -> Unit:
 	"""Devuelve la unidad que debe activar ahora según la pista de Timeline."""
-	if game_ended:
+	if _game_ended:
 		return null
 
 	var units_here := get_units_on_space(current_timeline_space)
@@ -110,11 +110,11 @@ func advance_timeline_space() -> void:
 	add_log("Timeline avanza a Phase %d, espacio %d" % [phase, current_timeline_space])
 
 func _end_game() -> void:
-	game_ended = true
+	_game_ended = true
 	var winner := 1 if vp_player_1 > vp_player_2 else 2
 	if vp_player_1 == vp_player_2:
 		winner = last_player_to_act if last_player_to_act != 0 else 1
-	game_ended.emit(winner)
+	game_ended_signal.emit(winner)
 	add_log("Partida terminada. Ganador: Jugador %d" % winner)
 
 # --- Costes de Timeline ---
@@ -136,7 +136,7 @@ func pay_timeline_cost(unit: Unit, cost: int) -> void:
 # --- Activaciones ---
 
 func start_activation(unit: Unit) -> void:
-	if game_ended or unit == null:
+	if _game_ended or unit == null:
 		return
 	current_player_id = unit.owner_player_id
 	last_player_to_act = unit.owner_player_id
@@ -148,7 +148,7 @@ func start_activation(unit: Unit) -> void:
 	])
 
 func end_activation(unit: Unit) -> void:
-	if game_ended or unit == null:
+	if _game_ended or unit == null:
 		return
 	last_player_to_act = unit.owner_player_id
 	# Advance no cuesta TL, pero terminar activación avanza 1 espacio por defecto (prototipo Grupo B)

@@ -59,7 +59,7 @@ func _connect_signals() -> void:
 	GameState.activation_ended.connect(_on_game_state_activation_ended)
 	GameState.timeline_space_changed.connect(_on_timeline_space_changed)
 	GameState.phase_changed.connect(_on_phase_changed)
-	GameState.game_ended.connect(_on_game_ended)
+	GameState.game_ended_signal.connect(_on_game_ended)
 
 func _setup_ui() -> void:
 	controls_label.text = "LMB: Seleccionar / mover unidad activa  |  RMB drag: Orbitar  |  MMB drag: Pan  |  WASD: Pan  |  Q/E: Rotar  |  Wheel/R/F: Zoom"
@@ -77,8 +77,8 @@ func _initialize_board_state() -> void:
 	_apply_demo_terrain()
 
 	# Bases de despliegue (placeholder)
-	base_tile_p1 := hex_grid.get_tile("A01")
-	base_tile_p2 := hex_grid.get_tile("O14")
+	var base_tile_p1: HexTile = hex_grid.get_tile("A01")
+	var base_tile_p2: HexTile = hex_grid.get_tile("O14")
 
 	# --- Crear unidades en RESERVA (no desplegadas aún) ---
 	var data_p1 := UnitData.new()
@@ -157,7 +157,7 @@ func _select_unit(p_unit: Unit) -> void:
 	_show_unit_info(active_unit)
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
-	var base := p_unit.owner_player_id == 1 ? base_tile_p1 : base_tile_p2
+	var base: HexTile = base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
 	if base == null:
 		status_label.text = "No se encontró base para despliegue del Jugador %d." % p_unit.owner_player_id
 		return
