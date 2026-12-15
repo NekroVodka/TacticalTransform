@@ -1,0 +1,114 @@
+# BITÁCORA DE DESARROLLO — TacticalTransform / TransformersAssemble
+
+> Legible por humanos e IA. Escrita desde la perspectiva de un programador senior.
+> Fecha de inicio: 2026-12-15
+
+## 1. Contexto y estado inicial del repositorio
+
+- **Repo:** `TacticalTransform` (1 solo commit: `06f9f2a Menu y mapa jugable`). Rama `main`. Remoto: `https://github.com/NekroVodka/TacticalTransform.git`.
+- **Motor:** Godot 4.7, GDScript, Forward Plus, 1280×720.
+- **Carpeta del juego:** `TransformersAssemble/`.
+- **Código existente (8 archivos .gd):**
+  - `scripts/autoload/game_settings.gd`: singleton con facciones (Autobots/Decepticons), audio, video, paletas de color.
+  - `scripts/board/hex_grid.gd`: genera 203 hexes flat-top (columnas A–O), coordenadas axiales, vecinos, distancia hex, alcance BFS, costes de movimiento, elevación.
+  - `scripts/board/hex_tile.gd`: un hex con `is_occupied`, `occupying_unit`, `elevation`, `terrain_type`, estados visuales.
+  - `scripts/board/board_manager.gd`: gestor de nivel tablero, señales de selección/hover.
+  - `scripts/board/terrain_types.gd`: 7 tipos de terreno (Normal, Agua, Escombros, Elevado, Infranqueable, Minovsky, Custom).
+  - `scripts/camera/tactical_camera.gd`: cámara XCOM-like (orbitar, pan, zoom).
+  - `scripts/battle/battle_scene.gd`: **prototipo Stage 1-4**. Renderiza tablero, coloca **una sola unidad prototipo** (`%PrototypeUnit`) en H07, permite inspección de tiles, rango de movimiento (Advance 3) y movimiento animado por BFS.
+  - `scripts/main_menu.gd`: menú principal con paneles, selector de facción, opciones audio/video.
+- **Documentación (`IdeaBase/`):** Reglamento completo de *Gundam Assemble Core Rulebook v1.0* (52 pp.), 4 escenarios (Sleeping Leviathan, Azure Fang, Lockdown, Gravedigger), 15 cartas de táctica, Q&A de 65 preguntas, simulación de partida con pseudocódigo.
+- **Brecha crítica:** el código tiene UNA unidad hardcodeada; las reglas de Gundam Assemble requieren MÚLTIPLES unidades con DUEÑO (Jugador 1 / Jugador 2), Timeline, escuadras, cartas, VP, etc.
+
+## 2. Decisión de diseño para A.1 (Múltiples unidades y dueños)
+
+**Necesidad A.1:** Soporte de múltiples unidades y dueños (Jugador 1 / Jugador 2). Sustituir el `%PrototypeUnit` único por un sistema de unidades instanciadas con `owner_player_id`.
+
+### Opciones consideradas
+
+| Opción | Descripción | Pros | Contras | Veredicto |
+|--------|-------------|------|---------|-----------|
+| **A.1.1** | Unidad como escena `Unit.tscn` + `UnitData` Resource + script `Unit.gd` (Node3D) | Idiomática Godot; editable en editor; separa datos de instancia; fácil cambiar modelos 3D después; `UnitData` puede ser .tres por unidad | Requiere crear escena nueva | **SELECCIONADA** |
+| A.1.2 | Unidad como nodo puro instanciado por código (sin escena .tscn) | Rápido de programar | Difícil de ajustar visuales en el editor; acopla lógica y arte | Descartado |
+| A.1.3 | ECS ligero (entidades + componentes) | Escalable a largo plazo | Sobreingeniería para esta etapa; curva de aprendizaje alta | Descartado (futuro) |
+
+### Diseño seleccionado (A.1.1)
+
+1. **`scripts/units/unit_data.gd`** — `Resource` (`class_name UnitData`). Campos: `id`, `name`, `signature_tag`, `traits[]`, `faction`, `hp_max`, `vp_value`, `timeline_start`, `timeline_position`. Es el "modelo de datos" que luego se cargará desde cartas de unidad (.tres/JSON).
+2. **`scripts/units/unit.gd`** — `Node3D` (`class_name Unit`). Tiene referencia a `unit_data`, `owner_player_id`, `current_tile`, `hp`, `timeline_position`, `is_deployed`. Métodos: `setup(data, owner, start_tile)`, `place_on_tile(tile)`, `move_to_tile(tile)`, `take_damage(amount)`, `die()`. Señales: `unit_selected`, `unit_moved`, `unit_defeated`.
+3. **`scenes/units/unit.tscn`** — Escena con `Node3D` raíz llamado `Unit`, script `unit.gd`, un `MeshInstance3D` hijo llamado `Mesh` con **BoxMesh placeholder** (sin depender de modelos 3D reales), y `CollisionShape3D` para picking. Cuando lleguen los modelos 3D, solo se cambia el mesh/material en esta escena o en el `UnitData`.
+4. **`scripts/battle/battle_scene.gd`** — Reemplazar `var unit: Node3D = %PrototypeUnit` por `var units: Array[Unit]` y `var active_unit: Unit`. Añadir `current_player_id`. Crear unidades de prueba en `_initialize_board_state`. Adaptar `_pick_unit_from_mouse`, `_on_tile_selected`, `_show_movement_range`, `_place_unit_on_tile` y `_update_unit_info`.
+
+## 3. Trabajo planificado hoy (2026-12-15)
+
+- [x] Análisis profundo del repositorio (código + documentación).
+- [x] Pliego de necesidades y orden de importancia (8 grupos: A-H).
+- [x] Crear BITACORA.md (este archivo).
+- [x] Implementar A.1: `UnitData` Resource (`scripts/units/unit_data.gd`).
+- [x] Implementar A.1: `Unit` Node3D + escena placeholder (`scripts/units/unit.gd`, `scenes/units/unit.tscn`).
+- [x] Adaptar `battle_scene.gd` a múltiples unidades con dueño (Array[Unit], active_unit, current_player_id, _spawn_unit, _select_unit, _deselect_unit, _on_unit_moved/defeated/damaged).
+- [ ] Verificar que se ejecuta sin errores (revisar sintaxis GDScript en Godot 4.7).
+- [x] Documentar en bitácora qué se hizo y qué falta.
+
+## 4. Trabajo pendiente (días siguientes)
+
+- Grupo B: Sistema de Timeline (2 Phases × 10 espacios, orden de activación, despliegue desde Base/Carrier).
+- Grupo C: Combate (secuencia de ataque, dados d10, críticos, escudos, estados Disarm/Slow/Push/Pull, línea de visión).
+- Grupo D: Cartas de táctica (mazo de 9, 15 cartas existentes, Signature Tags).
+- Grupo E: Objetivos, Garrisons, puntuación VP, escenario Sleeping Leviathan.
+- Grupo F: HUD de batalla, panel de cartas, setup de escuadra.
+- Grupo G: Multijugador local, red (futuro), guardado.
+- Grupo H: Pruebas unitarias, validación contra Q&A, documentación técnica.
+
+## 5. Resumen de implementación de hoy (A.1 — Múltiples unidades y dueños)
+
+### Archivos creados
+| Archivo | Tipo | Rol |
+|---------|------|-----|
+| `TransformersAssemble/scripts/units/unit_data.gd` | Resource (`class_name UnitData`) | Datos estáticos de unidad (carta de unidad): id, nombre, facción, HP, VP, Timeline inicial, armas/habilidades placeholder. |
+| `TransformersAssemble/scripts/units/unit.gd` | Node3D (`class_name Unit`) | Instancia de unidad en el tablero. Estado dinámico: hp, timeline_position, current_tile, owner_player_id, is_deployed. Métodos: setup(), place_on_tile(), move_to_tile(), take_damage(), die(), redeploy(). Señales: unit_selected, unit_moved, unit_defeated, unit_damaged. Visual placeholder = BoxMesh coloreado por facción. |
+| `TransformersAssemble/scenes/units/unit.tscn` | Escena | Nodo raíz `Unit` con script unit.gd, hijo `Mesh` (MeshInstance3D) y `CollisionShape3D`. Sin modelos 3D; el código genera el BoxMesh en `_ready`. |
+
+### Archivos modificados
+| Archivo | Cambio principal |
+|---------|------------------|
+| `TransformersAssemble/scripts/battle/battle_scene.gd` | Sustituida la unidad única (`%PrototypeUnit`) por `units: Array[Unit]` + `active_unit: Unit` + `current_player_id`. Añadido `_spawn_unit()` para instanciar desde `unit.tscn`. `_on_tile_selected` ahora selecciona la unidad si hay una en el tile, o mueve la `active_unit` si el tile es de movimiento. `_update_unit_info` muestra datos de la unidad activa. Añadidas señales de unidad (mover, derrotar, dañar). |
+
+### Decisiones de diseño tomadas hoy
+1. **`UnitData` como Resource separado de `Unit` Node3D:** permite crear cartas de unidad como archivos `.tres` sin tocar código. Cuando lleguen los modelos 3D, solo hay que cambiar el mesh en `unit.tscn` o asignar un material desde `UnitData`.
+2. **Placeholder visual sin modelos:** `Unit.gd._ensure_placeholder_visuals()` crea un `BoxMesh` y una `SphereShape3D` si la escena no los tiene. El color se elige por `owner_player_id` (azul = Jugador 1, púrpura = Jugador 2) hasta que existan materiales reales.
+3. **Selección por clic:** `_pick_unit_from_mouse` usa raycast 3D y busca hacia arriba en el árbol de nodos para encontrar la `Unit` padre del collider golpeado.
+4. **Un turno por activación:** Se respeta el esquema de Gundam Assemble (una unidad activa a la vez, Advance + acción primaria). En esta fase solo se implementa movimiento; ataque y cartas vienen en Grupo C/D.
+
+## 6. Notas de diseño (principios senior aplicados)
+
+- **Separación datos/instancia:** `UnitData` (Resource) guarda lo estático; `Unit` (Area3D) guarda el estado dinámico en partida. Esto permite que, cuando lleguen los modelos 3D, no haya que tocar lógica de juego.
+- **Sin depender de modelos 3D:** El placeholder es un `BoxMesh` generado por código o desde la escena. El color puede derivarse de `GameSettings.get_theme_colors()` según facción.
+- **Picking robusto:** `_pick_unit_from_mouse` ya usa raycast contra el espacio 3D; ahora devuelve `Unit` si el collider pertenece a una unidad.
+- **Una acción por activación:** Se respeta la estructura de Gundam Assemble (Advance + una acción primaria + 1 carta), aunque en esta fase solo se implemente movimiento.
+
+## 6. Errores encontrados y corregidos (sesión actual)
+
+| Error | Causa | Corrección |
+|-------|-------|------------|
+| `Identifier "GD" not declared in the current scope` | En Godot 4.x GDScript no existe la clase `GD`; `load()` es una función global directa. | Reemplazado `GD.load(...)` por `load(...)`. |
+| `Cannot infer the type of "unit_scene" / "unit_instance"` | Tipado estático con `:=` sin tipo explícito en `load()`/`instantiate()`. | Declarado `var unit_scene: PackedScene = load(...)` y `var unit_instance: Node3D = unit_scene.instantiate()`. |
+| `Cannot get class 'Unit'. Node Unit of type Unit cannot be created.` | `unit.tscn` tenía `type="Unit"`, lo que requiere que `class_name Unit` esté en ClassDB antes de cargar la escena. | Cambiado `unit.tscn` a `type="Node3D"` + `script = ExtResource("1_unit")`. En `battle_scene.gd`, `_spawn_unit` ahora hace `var unit_instance: Unit = unit_scene.instantiate() as Unit`. |
+| `Unit no detectada al hacer clic` (cubo azul no responde, info de unidad no cambia) | `Unit` heredaba de `Node3D`. Su `CollisionShape3D` hijo es invisible para `intersect_ray` (solo detecta `Area3D`/`Body3D`). Por eso `_pick_unit_from_mouse` siempre devolvía null al hacer clic sobre la unidad. | Cambiado `unit.gd` a `extends Area3D` y `unit.tscn` a `type="Area3D"`. Ahora el raycast detecta la unidad directamente al hacer clic sobre ella. |
+| `Cápsula/esfera sobrante sobre el bloque` | `_ensure_placeholder_visuals` creaba una `SphereShape3D` para el collision, sobrante sobre el BoxMesh. | Reemplazada `SphereShape3D` por `BoxShape3D` con `size = placeholder_size`, acorde al bloque visual. |
+
+Archivos corregidos: `TransformersAssemble/scripts/units/unit.gd`, `TransformersAssemble/scenes/units/unit.tscn`, `TransformersAssemble/scripts/battle/battle_scene.gd`, `BITACORA.md`.
+
+## 7. Próximos pasos inmediatos (mañana / siguiente sesión)
+
+1. Abrir el proyecto en Godot 4.7 y verificar que `battle_scene.tscn` tiene los nodos `%BoardManager`, `%HexGrid`, `%TacticalCamera`, `%SelectionMarker`, `%UI`, `%LeftPanel`, `%RightPanel`, `%BottomPanel`, `%TileInfoLabel`, `%UnitInfoLabel`, `%ControlsLabel`, `%StatusLabel`, `%BackButton`, `%ResetCameraButton`, `%ToggleCoordsButton`, `%ModeLabel`. Si falta alguno, agregarlo o ajustar los `@onready`.
+2. Ejecutar la escena de batalla y comprobar:
+   - Se instancian 2 unidades (Jugador 1 en H07, Jugador 2 en O08).
+   - Se puede seleccionar cada unidad haciendo clic en ella o en su tile.
+   - Se muestra el rango de movimiento (hexes verdes, coste ≤ 3).
+   - Se puede mover la unidad activa a un hex verde con animación.
+   - La ocupación de hexes se actualiza (`is_occupied`).
+3. Corregir errores de ejecución si los hay.
+4. Empezar Grupo B: sistema de Timeline (pista 2×10, orden de activación, despliegue desde Base).
+
+---
