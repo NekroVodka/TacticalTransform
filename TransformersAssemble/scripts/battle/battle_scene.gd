@@ -1,5 +1,8 @@
 extends Node3D
 
+const BattleUIControllerScript = preload("res://scripts/battle/battle_ui_controller.gd")
+
+
 ## Battle scene controller (único archivo: input, picking, movimiento, UI, Timeline).
 ## - Renderiza el tablero táctico (203 hexes)
 ## - Gestiona dos unidades (Autobot en A01, Decepticon en O14)
@@ -20,6 +23,7 @@ extends Node3D
 @onready var back_button: Button = %BackButton
 @onready var reset_camera_button: Button = %ResetCameraButton
 @onready var toggle_coords_button: Button = %ToggleCoordsButton
+var ui_controller = null
 
 # Estado de unidades
 var units: Array[Unit] = []
@@ -42,6 +46,8 @@ var combat_system: CombatSystem
 var attack_range: int = 1
 
 func _ready() -> void:
+	ui_controller = BattleUIControllerScript.new()
+	ui_controller.setup(self)
 	_connect_signals()
 	_setup_ui()
 	_init_combat_system()
@@ -73,9 +79,7 @@ func _init_combat_system() -> void:
 	combat_system.unit_defeated.connect(_on_unit_defeated_from_combat)
 
 func _setup_ui() -> void:
-	controls_label.text = "LMB: select/move/attack | Enter: pass/end activation | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
-	status_label.text = "Prototipo: mueve (1 casilla/rango) y luego ataca o pulsa Enter para pasar."
-	mode_label.text = "Esperando activacion..."
+	ui_controller.setup_initial_ui()
 	_update_unit_info()
 
 func _initialize_board_state() -> void:
@@ -660,40 +664,10 @@ func _on_toggle_coords_pressed() -> void:
 	toggle_coords_button.text = "Tile IDs: ON" if hex_grid.show_coordinates else "Tile IDs: OFF"
 
 func _apply_faction_theme_to_ui() -> void:
-	var c := GameSettings.get_theme_colors()
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(c["panel"]).darkened(0.1)
-	panel_style.border_color = Color(c["accent"])
-	panel_style.set_border_width_all(1)
-	panel_style.set_content_margin_all(8)
-	panel_style.corner_radius_top_left = 6
-	panel_style.corner_radius_top_right = 6
-	panel_style.corner_radius_bottom_left = 6
-	panel_style.corner_radius_bottom_right = 6
-	for panel in [%LeftPanel, %RightPanel, %BottomPanel]:
-		(panel as PanelContainer).add_theme_stylebox_override("panel", panel_style)
-
-	mode_label.add_theme_color_override("font_color", c["accent"])
-	status_label.add_theme_color_override("font_color", c["text"])
-	controls_label.add_theme_color_override("font_color", c["text_muted"])
-	tile_info_label.add_theme_color_override("default_color", c["text"])
-	unit_info_label.add_theme_color_override("default_color", c["text"])
+	ui_controller.apply_faction_theme()
 
 func _configure_ui_mouse_filters() -> void:
-	# Let mouse events pass through non-interactive UI so camera orbit and tile picking work.
-	_apply_mouse_filter_recursive($UI)
-
-func _apply_mouse_filter_recursive(node: Node) -> void:
-	if node is BaseButton:
-		(node as Control).mouse_filter = Control.MOUSE_FILTER_STOP
-	elif node is Range:
-		(node as Control).mouse_filter = Control.MOUSE_FILTER_STOP
-	elif node is LineEdit or node is TextEdit:
-		(node as Control).mouse_filter = Control.MOUSE_FILTER_STOP
-	elif node is Control:
-		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for child in node.get_children():
-		_apply_mouse_filter_recursive(child)
+	ui_controller.configure_mouse_filters()
 
 # --- Demo terrain ---
 
