@@ -131,6 +131,36 @@ TransformersAssemble/
 | `casa` | `06f9f2a` | Versión segura (inicio del día) |
 | `clase` | `5fbc76e` | Todo el trabajo de hoy (A, B, C + ErrorLogger) |
 
+## 10. Regla de Turno Prototipo (Gundam Assemble)
+
+**Objetivo:** Cada activación permite una acción principal después de un movimiento opcional, con consumo de Timeline costado según la acción.
+
+### Estructura por activación:
+1. **Advance opcional:** La unidad activa puede moverse hasta 3 hexágonos (coste TL 0 por defecto). No es obligatorio; si no se mueve, sigue la activación con las mismas condiciones.
+2. **Acción principal (obligatoria o pass):** Elegir una sola de las siguientes:
+   - **Attack:** Atacar a una unidad enemiga dentro del rango del arma. Paga el coste TL del arma (hoy `DEFAULT_TL_COST = 2`). Después de resolver el ataque, la activación termina inmediatamente.
+   - **Pass / End Activation:** El jugador pulsa `Enter` o elige "End Turn". No se paga TL adicional; la Timeline avanza +1 espacio como mínimo (`end_activation()` prototipo).
+3. **Secuencia de Timeline:**
+   - Al iniciar activación: `start_activation()` guarda `tl_start` en meta de la unidad.
+   - Si se realiza **Attack**: `combat_system.resolve_attack()` llama `GameState.pay_timeline_cost(attacker, DEFAULT_TL_COST)` (hoy 2 TL). Al terminar, `end_activation()` comprueba que `start_tl != timeline_position`, por lo que **no suma +1 extra** (el coste ya se consumió).
+   - Si se realiza **Pass** (Enter): No se pagó TL durante la activación. `end_activation()` comprueba `start_tl == timeline_position`, y **avanza +1 espacio** en Timeline como pase mínimo.
+   - En ambos casos, se emite `activation_ended` y el turno pasa a la siguiente unidad viva (`get_next_activating_unit()`).
+4. **Máx. 1 ataque por activación:** Por ahora no se permiten ataques múltiples seguidos; el flujo es: mover → atacar (1 vez) → termina activación.
+5. **Regla "no divisible":** El movimiento no tiene coste TL y no está "dividido" en pasos que consuman TL; es un bloque opcional antes de la acción principal.
+
+### Archivos involucrados:
+- `scripts/autoload/game_state.gd`: `end_activation()` con lógica de meta `tl_start`; `pay_timeline_cost()`; `start_activation()`.
+- `scripts/battle/battle_scene.gd`: Flujo de movimiento → atacar/pasar (Enter); llamadas a `GameState.end_activation()` y `GameState.start_activation()`.
+- `scripts/battle/combat_system.gd`: `resolve_attack()` llama `GameState.pay_timeline_cost(attacker, DEFAULT_TL_COST)`.
+- `scripts/units/unit.gd`: Campo `has_moved` para rastrear movimiento dentro de la activación.
+- `BITACORA.md`: Esta sección.
+
+### Hecho cuando:
+- La regla está escrita en BITACORA.md y el flujo de código la respeta.
+- Al mover una unidad y elegir atacar, se paga 2 TL y la activación termina; el siguiente jugador se activa conforme a Timeline.
+- Al mover y pulsar `Enter`, la activación termina y la Timeline avanza +1 (pase).
+- No hay ataques múltiples seguidos sin que cambie de turno.
+
 ## 10. Cómo usar ErrorLogger
 
 Desde cualquier script GDScript:
@@ -162,3 +192,63 @@ Los archivos se guardan en `user://logs/debug_YYYY-MM-DD_HH-MM-SS.log`.
 **Nota:** Si en el futuro se restaura el tipado estático (`: int`, `: bool`) y el entorno lo acepta, se puede volver a añadir. Mientras tanto, `var x := valor` es el estándar funcional para este entorno.
 
 ---
+
+## 12. Sesión de desarrollo 2026-12-15 - Bloque 2 (Refactor incremental) y Paso 1 (Regla de turno)
+
+### Estado de la rama `fix/battle-integration` al finalizar la sesión
+
+Commits realizados en esta sesión:
+- `5002f45` Extract battle movement controller and add variable declaration
+- `b3f7ce9` Fix Godot 4.7 parse error: add explicit types to dist/dir/look_target
+- `fc06845` Extract battle tile/unit/turn UI updates into controller
+- `d9d670f` Extract battle input picking and fix camera reset
+- `b09ccef` Refactor battle UI setup into controller helper
+- `1271b75` Ignore Godot editor cache and untrack .godot
+- `98f17d4` Fix: add 'var' before tile_list declaration
+- `40a94c7` Fix type inference: add explicit String type to start_key and goal_key
+- `efc8b88` Fix: remove explicit return type Array[HexTile] from build_simple_path
+- `d50bf61` Fix: add explicit Array[HexTile] type to path variable
+- `1a37249` Rewrite battle_movement_controller cleanly; remove corrupt .uid
+- `34407ea` Fix: remove Array[HexTile] type from path variable in show_movement_range
+- `c597d54` Fix movement: use current_state not base_state; stop destroying base_state in show_movement_range
+- `4d31bf2` Fix movement hover: don't clear all highlights, respect MOVEMENT state
+- `ef79e2a` Fix highlight_tiles type: declare attack_tiles as Array[HexTile]
+
+### Archivos modificados en la sesión
+- `TransformersAssemble/scripts/battle/battle_movement_controller.gd` (extraído de battle_scene.gd)
+- `TransformersAssemble/scripts/battle/battle_input_controller.gd` (extraído de battle_scene.gd)
+- `TransformersAssemble/scripts/battle/battle_ui_controller.gd` (extraído de battle_scene.gd)
+- `TransformersAssemble/scripts/battle/battle_scene.gd` (orquestador, delega a los 3 controllers)
+- `TransformersAssemble/scripts/board/hex_tile.gd` (colisión desactivada para picking)
+- `TransformersAssemble/scripts/battle/combat_system.gd` (weapon_range fix)
+- `TransformersAssemble/scripts/units/unit.gd` (has_moved field)
+- `TransformersAssemble/scripts/autoload/game_state.gd` (reset_for_new_battle, tl_start meta)
+- `BITACORA.md` (Sección 10 regla de turno, Sección 12 esta sesión)
+
+### Problema detectado en validación Godot 4.7.2 (debug de consola)
+
+El debug muestra un problema de **flujo de activaciones**:
+
+```
+Activando: Autobot Scout (Jugador 1, Timeline 1)
+Activando: Decepticon Scout (Jugador 2, Timeline 1)   ← P2 se activa automáticamente después de P1
+Activacion terminada: Autobot Scout. Timeline ahora 2 (Phase 1)
+Activando: Autobot Scout (Jugador 1, Timeline 2)
+Activacion terminada: Decepticon Scout. Timeline ahora 2 (Phase 1)
+```
+
+**Causa raíz:** En `_on_game_state_activation_ended()` de `battle_scene.gd`, al terminar una activación se llama inmediatamente a `get_next_activating_unit()` y se activa la siguiente unidad en el mismo espacio de Timeline, sin esperar a que el jugador ejecute su acción principal (Attack o Pass).
+
+**Flujo correcto esperado (según regla de Gundam Assemble):**
+1. P1 se activa (espacio 1) → jugador mueve/ataca/pasa → P1 termina activación explícitamente
+2. Timeline avanza según coste TL pagado (o +1 si pass)
+3. P2 se activa en el nuevo espacio de Timeline
+
+**Archivos a corregir:**
+- `scripts/battle/battle_scene.gd`: `_on_game_state_activation_ended()` no debe activar automáticamente a la siguiente unidad; debe esperar a que el jugador inicie la siguiente activación manualmente o mediante señal explícita.
+- `scripts/autoload/game_state.gd`: Verificar que `get_next_activating_unit()` no se llama prematuramente.
+
+### Próximos pasos recomendados
+1. Corregir el flujo de activaciones para que solo una unidad esté activa a la vez.
+2. Validar en Godot 4.7.2: movimiento (cubo se mueve al clicar verde), hover (tiles verdes no desaparecen), cambio de turno correcto.
+3. Continuar con Bloque 3: reglas de jugabilidad (Dash, armas reales, LoS, escuadras).
