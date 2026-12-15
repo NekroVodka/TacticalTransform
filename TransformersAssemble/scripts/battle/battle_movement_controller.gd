@@ -4,9 +4,9 @@
 
 var scene: Node3D
 var hex_grid
-var is_moving: bool = false
-var move_path: Array[HexTile] = []
-var move_speed: float = 6.0
+var is_moving := false
+var move_path := []
+var move_speed := 6.0
 
 func setup(p_scene: Node3D, p_hex_grid) -> void:
 	scene = p_scene
@@ -112,8 +112,8 @@ func process_move(delta: float, active_unit) -> void:
 
 	var next_tile: HexTile = move_path[0]
 	var target_pos: Vector3 = next_tile.global_position + Vector3(0, 0.25, 0)
-	var step: float = move_speed * delta
-	var dist: float = active_unit.global_position.distance_to(target_pos)
+	var step = move_speed * delta
+	var dist = active_unit.global_position.distance_to(target_pos)
 	if dist <= step:
 		active_unit.global_position = target_pos
 		if active_unit.current_tile:
@@ -123,10 +123,10 @@ func process_move(delta: float, active_unit) -> void:
 		move_path.remove_at(0)
 		scene._update_unit_info(active_unit)
 	else:
-		var dir: Vector3 = (target_pos - active_unit.global_position).normalized()
+		var dir = (target_pos - active_unit.global_position).normalized()
 		active_unit.global_position += dir * step
 		if dir.length() > 0.001:
-			var look_target: Vector3 = active_unit.global_position + Vector3(dir.x, 0, dir.z)
+			var look_target = active_unit.global_position + Vector3(dir.x, 0, dir.z)
 			if look_target.distance_to(active_unit.global_position) > 0.01:
 				active_unit.look_at(look_target, Vector3.UP)
 				active_unit.rotate_y(PI)
