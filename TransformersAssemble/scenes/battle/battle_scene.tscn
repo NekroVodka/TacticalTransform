@@ -145,6 +145,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "Mode:"
 
+[node name="ActionsLabel" type="Label" parent="UI/HUDMargin/RootVBox" unique_id=379079541]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Actions"
+
 [node name="Middle" type="HBoxContainer" parent="UI/HUDMargin/RootVBox" unique_id=160635103]
 layout_mode = 2
 size_flags_vertical = 3
@@ -200,6 +206,16 @@ text = "No unit selected."
 fit_content = true
 scroll_active = false
 
+[node name="TimelinePanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204001]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TimelineBar" type="HBoxContainer" parent="UI/HUDMargin/RootVBox/TimelinePanel" unique_id=175204002]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
 [node name="BottomPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204000]
 unique_name_in_owner = true
 layout_mode = 2
@@ -216,3 +232,17 @@ text = "Controls"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Status"
+
+[node name="CombatLogPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204003]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 90)
+layout_mode = 2
+
+[node name="CombatLogLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/CombatLogPanel" unique_id=175204004]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "Combat log..."
+fit_content = true
+scroll_active = false

@@ -13,6 +13,13 @@ var _left_panel: PanelContainer
 var _right_panel: PanelContainer
 var _bottom_panel: PanelContainer
 var _ui_root: Node
+var _actions_label: Label
+var _timeline_bar: HBoxContainer
+var _combat_log_label: RichTextLabel
+var _timeline_space_boxes := []
+var _timeline_built := false
+
+const TIMELINE_HUD_SPACES: int = 10
 
 func setup(scene: Node) -> void:
 	_scene = scene
@@ -26,6 +33,9 @@ func setup(scene: Node) -> void:
 	_right_panel = scene.get_node("%RightPanel")
 	_bottom_panel = scene.get_node("%BottomPanel")
 	_ui_root = scene.get_node("UI")
+	_actions_label = scene.get_node("%ActionsLabel")
+	_timeline_bar = scene.get_node("%TimelineBar")
+	_combat_log_label = scene.get_node("%CombatLogLabel")
 
 func setup_initial_ui() -> void:
 	_controls_label.text = "LMB: select/move/attack | Space: Dash (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
@@ -133,3 +143,75 @@ func update_turn_ui(next_unit) -> void:
 		]
 	else:
 		_mode_label.text = "Turno: Esperando unidades..."
+
+# --- Timeline HUD (10 espacios con fichas por facción) ---
+
+func _build_timeline_hud() -> void:
+	if _timeline_built or _timeline_bar == null:
+		return
+	for i in range(TIMELINE_HUD_SPACES):
+		var box := VBoxContainer.new()
+		box.custom_minimum_size = Vector2(34, 42)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		var num := Label.new()
+		num.name = "SpaceNum"
+		num.text = str(i + 1)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num.add_theme_font_size_override("font_size", 12)
+		box.add_child(num)
+		var chips := HBoxContainer.new()
+		chips.name = "Chips"
+		chips.alignment = BoxContainer.ALIGNMENT_CENTER
+		chips.add_theme_constant_override("separation", 2)
+		box.add_child(chips)
+		_timeline_bar.add_child(box)
+		_timeline_space_boxes.append(box)
+	_timeline_built = true
+
+func update_timeline_hud(active_unit = null) -> void:
+	_build_timeline_hud()
+	if _timeline_bar == null or _timeline_space_boxes.is_empty():
+		return
+	for i in range(TIMELINE_HUD_SPACES):
+		var box = _timeline_space_boxes[i]
+		var num = box.get_node("SpaceNum")
+		var chips = box.get_node("Chips")
+		# Limpiar fichas anteriores
+		for child in chips.get_children():
+			chips.remove_child(child)
+		var space := i + 1
+		# Color del número: amarillo si es el espacio activo de la Timeline global.
+		if GameState.current_timeline_space == space:
+			num.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
+		else:
+			num.add_theme_color_override("font_color", Color(0.72, 0.78, 0.85))
+		# Fichas de unidad en este espacio
+		for u in GameState.units:
+			if not is_instance_valid(u):
+				continue
+			if u.timeline_position != space:
+				continue
+			var chip := Label.new()
+			chip.text = "A" if u.owner_player_id == 1 else "D"
+			var col := Color(0.95, 0.35, 0.35) if u.owner_player_id == 1 else Color(0.80, 0.40, 0.85)
+			if active_unit != null and u == active_unit:
+				col = Color(1.0, 0.85, 0.2)
+			chip.add_theme_color_override("font_color", col)
+			chip.add_theme_font_size_override("font_size", 13)
+			chips.add_child(chip)
+
+func update_actions_hud(text: String) -> void:
+	if _actions_label:
+		_actions_label.text = text
+
+func update_combat_log() -> void:
+	if _combat_log_label == null:
+		return
+	var lines = GameState.game_log
+	var start := maxi(0, lines.size() - 8)
+	var txt := ""
+	for i in range(start, lines.size()):
+		txt += lines[i] + "\n"
+	if txt == "":
+		txt = "Combat log..."
+	_combat_log_label.text = txt

@@ -148,6 +148,7 @@ func _initialize_board_state() -> void:
 
 	_update_turn_ui()
 	_update_unit_info()
+	_refresh_hud()
 
 	# Auto-start first activation so the player can act immediately.
 	var first_unit := GameState.get_next_activating_unit()
@@ -179,11 +180,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_SPACE:
 			# Dash: acción principal (2 TL, 2 hex).
 			if turn_controller.start_dash_mode():
+				_update_actions_hud_text()
 				get_viewport().set_input_as_handled()
 				return
 		elif key.keycode == KEY_ESCAPE:
 			# Cancelar modo Dash.
 			if turn_controller.cancel_dash_mode():
+				_update_actions_hud_text()
 				get_viewport().set_input_as_handled()
 				return
 	if movement_controller.is_moving:
@@ -246,14 +249,17 @@ func _select_unit(p_unit: Unit) -> void:
 func _on_game_state_unit_activated(p_unit: Unit) -> void:
 	# Turn setup delegated to turn_controller (step 5.4).
 	turn_controller.on_unit_activated(p_unit)
+	_refresh_hud()
 
 func _on_game_state_activation_ended(p_unit: Unit) -> void:
 	# Turn transition delegated to turn_controller (step 5.4).
 	turn_controller.on_activation_ended(p_unit)
+	_refresh_hud()
 
 func _on_timeline_space_changed(space: int, phase: int) -> void:
 	status_label.text = "Timeline: Phase %d, espacio %d" % [phase, space]
 	_update_turn_ui()
+	_refresh_hud()
 
 func _on_phase_changed(phase: int) -> void:
 	status_label.text = "Phase %d iniciada" % phase
@@ -357,6 +363,30 @@ func _finish_move() -> void:
 	if pending_action_end and active_unit:
 		pending_action_end = false
 		GameState.end_activation(active_unit)
+	_refresh_hud()
+
+# --- HUD: Timeline + acciones + log (refresco por eventos, no por frame) ---
+
+func _refresh_hud() -> void:
+	ui_controller.update_timeline_hud(active_unit)
+	ui_controller.update_combat_log()
+	_update_actions_hud_text()
+
+func _update_actions_hud_text() -> void:
+	if active_unit == null:
+		ui_controller.update_actions_hud("Acciones: esperando activacion...")
+		return
+	if turn_controller.dash_pending:
+		ui_controller.update_actions_hud("Modo Dash: clic en hex naranja (Esc cancela)")
+		return
+	var parts := []
+	if not active_unit.has_moved:
+		parts.append("Advance")
+	if not turn_controller.has_dashed:
+		parts.append("Attack")
+		parts.append("Dash (Space)")
+	parts.append("Pass (Enter)")
+	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts))
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
@@ -406,6 +436,8 @@ func _on_combat_started(attacker: Unit, target: Unit) -> void:
 	status_label.text = "%s ataca a %s" % [attacker.unit_data.display_name, target.unit_data.display_name]
 
 func _on_combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool) -> void:
+	ui_controller.update_combat_log()
+	ui_controller.update_timeline_hud(active_unit)
 	if target_defeated:
 		status_label.text = "%s derrota a %s (%d daño)" % [attacker.unit_data.display_name, target.unit_data.display_name, damage_dealt]
 	else:
@@ -442,7 +474,8 @@ func _on_toggle_coords_pressed() -> void:
 
 func _on_dash_pressed() -> void:
 	# Dash como acción principal (2 TL, 2 hex). Misma ruta que la tecla Espacio.
-	turn_controller.start_dash_mode()
+	if turn_controller.start_dash_mode():
+		_update_actions_hud_text()
 
 func _apply_faction_theme_to_ui() -> void:
 	ui_controller.apply_faction_theme()
