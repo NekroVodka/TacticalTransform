@@ -225,30 +225,32 @@ Commits realizados en esta sesión:
 - `TransformersAssemble/scripts/autoload/game_state.gd` (reset_for_new_battle, tl_start meta)
 - `BITACORA.md` (Sección 10 regla de turno, Sección 12 esta sesión)
 
-### Problema detectado en validación Godot 4.7.2 (debug de consola)
+### Problemas detectados en validacion Godot 4.7.2 - RESUELTOS Y VALIDADOS
 
-El debug muestra un problema de **flujo de activaciones**:
+**Fallo 1 (el importante): movimiento no funcionaba.**
+- Sintoma: clic en casilla verde no movia la unidad; las verdes "desaparecian" al pasar el raton.
+- **Causa raiz:** en `_unhandled_input` se llamaba `hex_grid.select_tile(clicked_tile)` ANTES de `_on_tile_selected()`. `select_tile()` hace `set_selected(true)` que sobrescribe `current_state` a `SELECTED`, por lo que la comprobacion `tile.current_state == MOVEMENT` fallaba **siempre**. Los estados visuales (`current_state`) son fragiles: HOVER/SELECTED los sobrescriben.
+- **Solucion (commit `1ea7bd6`) - separar estado logico de estado visual:**
+  - `battle_movement_controller.gd`: registro logico `movement_range_tiles` (Dictionary `tile_id -> HexTile`) + `is_movement_tile()` + `clear_movement_range()`.
+  - `battle_scene.gd` `_on_tile_selected`: comprueba `movement_controller.is_movement_tile(tile)` (inmune a `select_tile`/hover).
+  - `_deselect_unit` limpia el registro logico (sin clicks fantasma).
+  - Limpieza quirurgica del rango (no `clear_highlights()` global): fin del parpadeo de verdes.
+  - `game_state.end_activation()`: `add_log()` antes del `emit()` para que el log salga en orden correcto.
 
-```
-Activando: Autobot Scout (Jugador 1, Timeline 1)
-Activando: Decepticon Scout (Jugador 2, Timeline 1)   ← P2 se activa automáticamente después de P1
-Activacion terminada: Autobot Scout. Timeline ahora 2 (Phase 1)
-Activando: Autobot Scout (Jugador 1, Timeline 2)
-Activacion terminada: Decepticon Scout. Timeline ahora 2 (Phase 1)
-```
+**Fallo 2: incoherencia de tipos en la cadena de movimiento.**
+- Sintoma: `Trying to return a value of type "Array" from a function whose return type is "Array[HexTile]"`.
+- **Causa raiz:** `build_simple_path()` construia `var path = []` (Array generico) mientras los consumidores declaraban `Array[HexTile]`. Habia 4 fronteras tipado/generico en la cadena (build_simple_path -> _build_simple_path -> _start_move -> move_path).
+- **Solucion (commit `8c8dd52`) - cadena tipada de extremo a extremo:** `build_simple_path() -> Array[HexTile]`, `queue/path: Array[HexTile]`, `move_path: Array[HexTile]`. Convencion documentada: *tipar en el origen cuando el valor se construye localmente con elementos concretos; `:=` solo para inferencia simple*.
 
-**Causa raíz:** En `_on_game_state_activation_ended()` de `battle_scene.gd`, al terminar una activación se llama inmediatamente a `get_next_activating_unit()` y se activa la siguiente unidad en el mismo espacio de Timeline, sin esperar a que el jugador ejecute su acción principal (Attack o Pass).
+**Validacion final (log de Godot 4.7.2 del usuario) - TODO OK:**
+- Escena carga sin errores de parse; 203 tiles; 2 unidades registradas.
+- Auto-start: se activa la unidad correcta segun Timeline.
+- Pass (Enter): Timeline avanza +1 (`Activacion terminada: ... Timeline ahora 2`).
+- Alternancia P1/P2 correcta en cada turno.
+- Ataque: `avanza 2 en Timeline` (paga TL del arma) y termina activacion.
+- Movimiento funcional y hover de verdes estable.
 
-**Flujo correcto esperado (según regla de Gundam Assemble):**
-1. P1 se activa (espacio 1) → jugador mueve/ataca/pasa → P1 termina activación explícitamente
-2. Timeline avanza según coste TL pagado (o +1 si pass)
-3. P2 se activa en el nuevo espacio de Timeline
-
-**Archivos a corregir:**
-- `scripts/battle/battle_scene.gd`: `_on_game_state_activation_ended()` no debe activar automáticamente a la siguiente unidad; debe esperar a que el jugador inicie la siguiente activación manualmente o mediante señal explícita.
-- `scripts/autoload/game_state.gd`: Verificar que `get_next_activating_unit()` no se llama prematuramente.
-
-### Próximos pasos recomendados
-1. Corregir el flujo de activaciones para que solo una unidad esté activa a la vez.
-2. Validar en Godot 4.7.2: movimiento (cubo se mueve al clicar verde), hover (tiles verdes no desaparecen), cambio de turno correcto.
-3. Continuar con Bloque 3: reglas de jugabilidad (Dash, armas reales, LoS, escuadras).
+### Estado del plan de accion
+- Pasos 0, 1, 2, 3, 4, 6, 7: **COMPLETADOS Y VALIDADOS**.
+- Paso 5: 5.1 (UI), 5.2 (input), 5.3 (movimiento) extraidos; **5.4 (turno/reglas -> `battle_turn_controller.gd`) PENDIENTE**.
+- Paso 8: siguiente iteracion (Dash, armas reales, LoS, escuadras, HUD).
