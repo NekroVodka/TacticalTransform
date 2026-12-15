@@ -109,6 +109,28 @@ Archivos corregidos: `TransformersAssemble/scripts/units/unit.gd`, `Transformers
    - Se puede mover la unidad activa a un hex verde con animación.
    - La ocupación de hexes se actualiza (`is_occupied`).
 3. Corregir errores de ejecución si los hay.
-4. Empezar Grupo B: sistema de Timeline (pista 2×10, orden de activación, despliegue desde Base).
+
+## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
+
+**Objetivo:** Implementar el sistema de Timeline de Gundam Assemble (2 Phases × 10 espacios, orden de activación por pista, despliegue desde Base, costes de TL). Sustituir la selección libre de unidades por activación regulada por GameState.
+
+**Archivos creados:**
+| Archivo | Tipo | Rol |
+|---------|------|-----|
+| `TransformersAssemble/scripts/autoload/game_state.gd` | Autoload (`class_name GameState`) | Estado global de partida: phase (1-2), current_timeline_space (1-10), current_player_id, last_player_to_act, VP, lista de unidades, log, señales. Métodos: register_unit, get_units_on_space, get_next_activating_unit, advance_timeline_space, pay_timeline_cost, start_activation, end_activation, add_vp. |
+
+**Archivos modificados:**
+| Archivo | Cambio principal |
+|---------|------------------|
+| `TransformersAssemble/project.godot` | Añadido `GameState="*res://scripts/autoload/game_state.gd"` al [autoload]. |
+| `TransformersAssemble/scripts/battle/battle_scene.gd` | Unidades se crean en RESERVA (is_deployed=false), se registran en GameState, no se colocan en tablero hasta activar. `_select_unit` llama a `GameState.start_activation()`. `_on_game_state_unit_activated` despliega automáticamente en base si no está desplegada. `_finish_move` llama a `GameState.end_activation()` que avanza 1 espacio de Timeline y busca siguiente unidad. UI muestra turno actual y Timeline. |
+
+**Decisiones de diseño tomadas:**
+1. **Unidades empiezan en reserva:** Según reglas de Gundam Assemble, las unidades comienzan en reserva y se despliegan en su primera activación desde Base o Carrier.
+2. **Despliegue automático en base:** Al activar una unidad no desplegada, se coloca automáticamente en su base (A01 para P1, O14 para P2 como placeholder) antes de permitir movimiento.
+3. **Advance no cuesta TL (prototipo):** Terminar activación avanza 1 espacio de Timeline por defecto. Esto es una simplificación para el prototipo; en reglas reales, Advance es gratis y solo acciones principales (Attack/Dash/Energize/Rescue) cuestan TL.
+4. **Orden de alternancia:** En el mismo espacio de Timeline, los jugadores alternan; el que actuó más recientemente (`last_player_to_act`) va último.
+
+**Próximo paso:** Probar en Godot 4.7 y luego continuar con Grupo C (Combate: dados, críticos, daño, escudos, línea de visión) o Grupo D (Cartas de Táctica).
 
 ---
