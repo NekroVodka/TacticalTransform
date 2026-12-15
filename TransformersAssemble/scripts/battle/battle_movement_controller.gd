@@ -13,9 +13,12 @@ func setup(p_scene: Node3D, p_hex_grid) -> void:
 	hex_grid = p_hex_grid
 
 func show_movement_range(active_unit) -> void:
+	# Quitar estado MOVEMENT previo solo restaurando current_state, sin tocar base_state.
+	# set_base_state(NORMAL) borraría base_state y causaría parpadeo al repintar.
 	for t in hex_grid.tiles.values():
 		if t.current_state == HexTile.TileState.MOVEMENT:
-			t.set_base_state(HexTile.TileState.NORMAL)
+			t.current_state = HexTile.TileState.NORMAL
+			t._refresh_visual()
 	var tile_list := []
 	if active_unit == null or active_unit.current_tile == null:
 		return

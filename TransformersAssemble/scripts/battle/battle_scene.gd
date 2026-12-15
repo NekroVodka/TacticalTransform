@@ -341,7 +341,7 @@ func _on_tile_selected(tile: HexTile) -> void:
 				return
 
 	# Si hay unidad activa y el tile es de movimiento, moverla (prototipo: 1 avance por activacion)
-	if active_unit and active_unit.is_deployed and tile.base_state == HexTile.TileState.MOVEMENT:
+	if active_unit and active_unit.is_deployed and tile.current_state == HexTile.TileState.MOVEMENT:
 		if active_unit.has_moved:
 			status_label.text = "%s ya se movio esta activacion. Ataca o pulsa Enter para terminar." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
 			return
