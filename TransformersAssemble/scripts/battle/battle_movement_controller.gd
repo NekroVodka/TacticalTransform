@@ -19,7 +19,7 @@ func show_movement_range(active_unit) -> void:
 	for t in hex_grid.tiles.values():
 		if t.current_state == HexTile.TileState.MOVEMENT:
 			t.set_base_state(HexTile.TileState.NORMAL)
-	tile_list := []
+	var tile_list := []
 	if active_unit == null or active_unit.current_tile == null:
 		return
 	var origin = active_unit.current_tile
