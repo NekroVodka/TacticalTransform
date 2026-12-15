@@ -509,9 +509,18 @@ func _update_turn_ui() -> void:
 	else:
 		mode_label.text = "Turno: Esperando unidades..."
 
+func _deselect_unit() -> void:
+	active_unit = null
+	hex_grid.deselect()
+	hex_grid.clear_highlights()
+	selection_marker.visible = false
+	mode_label.text = "Esperando activación..."
+	status_label.text = ""
+	_update_unit_info()
+
 # --- Señales de unidad ---
 
-func _on_unit_selected_signal(p_unit: Unit) -> None:
+func _on_unit_selected_signal(p_unit: Unit) -> void:
 	_select_unit(p_unit)
 
 # --- Botones de escena ---
