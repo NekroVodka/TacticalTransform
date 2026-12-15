@@ -40,7 +40,7 @@ func show_movement_range(active_unit) -> void:
 	if hex_grid.selected_tile and is_instance_valid(hex_grid.selected_tile):
 		hex_grid.selected_tile.set_selected(true)
 
-func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
+func build_simple_path(start, goal, max_cost):
 	var queue = [start]
 	var came_from = {}
 	var cost_so_far = {}
