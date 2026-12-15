@@ -28,7 +28,7 @@ func show_movement_range(active_unit) -> void:
 			continue
 		if not t.is_passable:
 			continue
-		var path: Array[HexTile] = build_simple_path(origin, t, max_range)
+		var path = build_simple_path(origin, t, max_range)
 		if path.is_empty():
 			continue
 		tile_list.append(t)
