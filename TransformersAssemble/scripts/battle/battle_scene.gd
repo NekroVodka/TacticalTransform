@@ -2,6 +2,7 @@ extends Node3D
 
 const BattleUIControllerScript = preload("res://scripts/battle/battle_ui_controller.gd")
 const BattleInputControllerScript = preload("res://scripts/battle/battle_input_controller.gd")
+const BattleMovementControllerScript = preload("res://scripts/battle/battle_movement_controller.gd")
 
 
 ## Battle scene controller (único archivo: input, picking, movimiento, UI, Timeline).
@@ -26,6 +27,7 @@ const BattleInputControllerScript = preload("res://scripts/battle/battle_input_c
 @onready var toggle_coords_button: Button = %ToggleCoordsButton
 var ui_controller = null
 var input_controller = null
+var movement_controller = null
 
 # Estado de unidades
 var units: Array[Unit] = []
@@ -36,10 +38,7 @@ var current_player_id: int = 1
 var base_tile_p1: HexTile = null
 var base_tile_p2: HexTile = null
 
-# Estado de movimiento (animación)
-var is_moving: bool = false
-var move_path: Array[HexTile] = []
-var move_speed: float = 6.0
+# Estado de movimiento delegado a movement_controller
 
 # Sistema de combate
 var combat_system: CombatSystem
@@ -52,6 +51,8 @@ func _ready() -> void:
 	ui_controller.setup(self)
 	input_controller = BattleInputControllerScript.new()
 	input_controller.setup(self, hex_grid)
+	movement_controller = BattleMovementControllerScript.new()
+	movement_controller.setup(self, hex_grid)
 	_connect_signals()
 	_setup_ui()
 	_init_combat_system()
@@ -161,12 +162,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
-			if active_unit and not is_moving:
+			if active_unit and not movement_controller.is_moving:
 				status_label.text = "Activacion terminada manualmente (Pass)."
 				GameState.end_activation(active_unit)
 				get_viewport().set_input_as_handled()
 				return
-	if is_moving:
+	if movement_controller.is_moving:
 		return
 	if event is InputEventMouseMotion:
 		var hover_tile = input_controller.pick_tile_from_mouse(event.position)
@@ -310,7 +311,7 @@ func _on_phase_changed(phase: int) -> void:
 # --- Selección de tile ---
 
 func _on_tile_selected(tile: HexTile) -> void:
-	if is_moving:
+	if movement_controller.is_moving:
 		return
 
 	_show_tile_info(tile, false)
@@ -361,7 +362,7 @@ func _on_tile_selected(tile: HexTile) -> void:
 	status_label.text = "Selected tile: %s" % tile.tile_id
 
 func _on_tile_hovered(tile: HexTile) -> void:
-	if is_moving:
+	if movement_controller.is_moving:
 		return
 	_show_tile_info(tile, true)
 
@@ -370,130 +371,28 @@ func _on_tile_hovered(tile: HexTile) -> void:
 func _show_movement_range() -> void:
 	if active_unit == null or not active_unit.is_deployed:
 		return
-	hex_grid.clear_highlights()
-	var reachable := hex_grid.get_reachable_tiles(active_unit.current_tile, 3, false, true)
-	var filtered: Array[HexTile] = []
-	for t in reachable:
-		if t.is_passable and not t.is_occupied:
-			filtered.append(t)
-	hex_grid.highlight_tiles(filtered, HexTile.TileState.MOVEMENT)
-	# Resaltar tiles con unidades enemigas en rango de ataque (estado ATTACK)
-	var attack_tiles: Array[HexTile] = []
+	# movement controller handles movement highlights/pathability; we keep attack highlights here for now.
+	movement_controller.show_movement_range(active_unit)
+	var attack_tiles: Array = []
 	for u in units:
 		if u.is_deployed and u.owner_player_id != active_unit.owner_player_id and u.current_tile:
 			var dist := combat_system.hex_distance(active_unit.current_tile, u.current_tile)
 			if dist <= attack_range:
 				attack_tiles.append(u.current_tile)
 	hex_grid.highlight_tiles(attack_tiles, HexTile.TileState.ATTACK)
-	# Keep selected marker on unit
 	hex_grid.select_tile(active_unit.current_tile)
 
 func _build_simple_path(start: HexTile, goal: HexTile, max_cost: int) -> Array[HexTile]:
-	# Simple BFS path reconstruction on hex grid.
-	var queue: Array[HexTile] = [start]
-	var came_from: Dictionary = {}
-	var cost_so_far: Dictionary = {}
-	var start_key := start.tile_id
-	came_from[start_key] = null
-	cost_so_far[start_key] = 0
-
-	while not queue.is_empty():
-		var best_i := 0
-		for i in range(1, queue.size()):
-			if int(cost_so_far[_key(queue[i])]) < int(cost_so_far[_key(queue[best_i])]):
-				best_i = i
-		var current: HexTile = queue.pop_at(best_i)
-		if current == goal:
-			break
-		for next in hex_grid.get_neighbors(current):
-			if not next.is_passable:
-				continue
-			if next.is_occupied and next != goal:
-				continue
-			var step_cost := maxi(1, next.movement_cost)
-			if next.elevation > current.elevation:
-				step_cost += (next.elevation - current.elevation)
-			var new_cost := int(cost_so_far[_key(current)]) + step_cost
-			if new_cost > max_cost:
-				continue
-			var nk := _key(next)
-			if not cost_so_far.has(nk) or new_cost < int(cost_so_far[nk]):
-				cost_so_far[nk] = new_cost
-				came_from[nk] = current
-				queue.append(next)
-
-	var goal_key := goal.tile_id
-	if not came_from.has(goal_key):
-		return []
-
-	# Reconstruct
-	var path: Array[HexTile] = []
-	var cur: Variant = goal
-	while cur != null:
-		var cur_tile := cur as HexTile
-		path.insert(0, cur_tile)
-		cur = came_from.get(_key(cur_tile), null)
-
-	# Remove start tile
-	if not path.is_empty() and path[0] == start:
-		path.remove_at(0)
-	return path
-
-func _key(tile: HexTile) -> String:
-	return tile.tile_id
+	return movement_controller.build_simple_path(start, goal, max_cost)
 
 func _start_move(path: Array[HexTile]) -> void:
-	if active_unit == null:
-		return
-	move_path = path
-	is_moving = true
-	hex_grid.clear_highlights()
-	mode_label.text = "Mode: Moviendo..."
-	status_label.text = "Moviendo %s a %s" % [active_unit.unit_data.display_name, path[path.size() - 1].tile_id]
+	movement_controller.start_move(active_unit, path)
 
 func _process(delta: float) -> void:
-	if not is_moving:
-		return
-	if move_path.is_empty():
-		_finish_move()
-		return
-	if active_unit == null:
-		_finish_move()
-		return
-
-	var next_tile := move_path[0]
-	var target_pos := next_tile.global_position + Vector3(0, 0.25, 0)
-	var step := move_speed * delta
-	var dist := active_unit.global_position.distance_to(target_pos)
-	if dist <= step:
-		active_unit.global_position = target_pos
-		# Update occupancy as we step
-		if active_unit.current_tile:
-			active_unit.current_tile.set_occupant(null)
-		active_unit.current_tile = next_tile
-		next_tile.set_occupant(active_unit)
-		move_path.remove_at(0)
-		_update_unit_info(active_unit)
-	else:
-		var dir := (target_pos - active_unit.global_position).normalized()
-		active_unit.global_position += dir * step
-		# Face movement direction (simple yaw)
-		if dir.length() > 0.001:
-			var look_target := active_unit.global_position + Vector3(dir.x, 0, dir.z)
-			if look_target.distance_to(active_unit.global_position) > 0.01:
-				active_unit.look_at(look_target, Vector3.UP)
-				active_unit.rotate_y(PI)
+	movement_controller.process_move(delta, active_unit)
 
 func _finish_move() -> void:
-	is_moving = false
-	move_path.clear()
-	if active_unit:
-		mode_label.text = "Movimiento listo. %s puede atacar o pasar (Enter)." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
-		status_label.text = "Movimiento completado. Clic en enemigo en rango para atacar, o Enter para terminar activacion."
-		_update_unit_info(active_unit)
-		hex_grid.select_tile(active_unit.current_tile)
-		_show_movement_range()
-		# Prototype rule: Advance done; primary action (Attack) or Pass ends activation.
+	movement_controller.finish_move(active_unit)
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
