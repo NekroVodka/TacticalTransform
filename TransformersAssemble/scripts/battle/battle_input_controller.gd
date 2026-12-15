@@ -64,9 +64,14 @@ func update_hover(new_tile) -> void:
 	var prev = hex_grid.hovered_tile
 	if prev == new_tile:
 		return
+	# Si hay un tile anterior con estado MOVEMENT (puesto por el movement controller),
+	# no lo restablezcamos a base_state aquí; déjalo que el movement controller lo maneje.
+	# Solo restauramos a base_state si no es MOVEMENT.
 	if prev and is_instance_valid(prev) and prev != hex_grid.selected_tile:
 		if prev.current_state == HexTile.TileState.HOVER:
 			prev.set_tile_state(prev.base_state)
 	hex_grid.hovered_tile = new_tile
 	if new_tile and is_instance_valid(new_tile) and new_tile != hex_grid.selected_tile:
-		new_tile.set_tile_state(HexTile.TileState.HOVER)
+		# No poner HOVER si el tile ya tiene estado MOVEMENT (movimiento en curso).
+		if new_tile.current_state != HexTile.TileState.MOVEMENT:
+			new_tile.set_tile_state(HexTile.TileState.HOVER)
