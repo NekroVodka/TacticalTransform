@@ -565,54 +565,14 @@ func _deploy_unit_from_base(p_unit: Unit) -> void:
 # --- UI info ---
 
 func _show_tile_info(tile: HexTile, hover: bool) -> void:
-	var prefix := "[b]Hovered Tile[/b]\n" if hover else "[b]Selected Tile[/b]\n"
-	var neighbors := hex_grid.get_neighbor_ids(tile.tile_id)
-	var neighbors_text := ", ".join(neighbors) if neighbors.size() > 0 else "None"
-	var unit_hint := ""
-	if tile.occupying_unit is Unit:
-		var u := tile.occupying_unit as Unit
-		unit_hint = "\nUnit on tile: %s (Player %d)" % [u.unit_data.display_name, u.owner_player_id]
-	var info := ""
-	info += prefix
-	info += "ID: %s\n" % tile.tile_id
-	info += "Column: %s  Row: %d\n" % [String.chr(65 + tile.column_index), tile.row_index + 1]
-	info += "Axial: (q=%d, r=%d)\n" % [tile.axial_coordinates.x, tile.axial_coordinates.y]
-	info += "World: (%.2f, %.2f, %.2f)\n" % [tile.global_position.x, tile.global_position.y, tile.global_position.z]
-	info += "Terrain: %s\n" % TerrainTypes.get_terrain_name(tile.terrain_type)
-	info += "Elevation: %d\n" % tile.elevation
-	info += "Passable: %s\n" % ("Yes" if tile.is_passable else "No")
-	info += "Occupied: %s\n" % ("Yes" if tile.is_occupied else "No")
-	info += "Neighbors (%d): %s" % [neighbors.size(), neighbors_text]
-	info += unit_hint
-	tile_info_label.text = info
+	ui_controller.show_tile_info(tile, hover, hex_grid)
 
 func _update_unit_info(p_unit: Unit = null) -> void:
-	var u := p_unit if p_unit else active_unit
-	if u == null:
-		unit_info_label.text = "[b]Ninguna unidad activa[/b]"
-		return
-	var tile_text := u.current_tile.tile_id if u.current_tile else "Reserva"
-	var deployed := "Desplegado" if u.is_deployed else "En reserva"
-	unit_info_label.text = "[b]%s[/b]\nJugador: %d\nEstado: %s\nHP: %d / %d\nTimeline: %d\nTile: %s" % [
-		u.unit_data.display_name if u.unit_data else "Unknown",
-		u.owner_player_id,
-		deployed,
-		u.hp,
-		u.unit_data.hp_max if u.unit_data else 0,
-		u.timeline_position,
-		tile_text
-	]
+	ui_controller.update_unit_info(active_unit, p_unit)
 
 func _update_turn_ui() -> void:
 	var next_unit := GameState.get_next_activating_unit()
-	if next_unit:
-		mode_label.text = "Turno: %s (Jugador %d, Timeline %d)" % [
-			next_unit.unit_data.display_name if next_unit.unit_data else "?",
-			next_unit.owner_player_id,
-			next_unit.timeline_position
-		]
-	else:
-		mode_label.text = "Turno: Esperando unidades..."
+	ui_controller.update_turn_ui(next_unit)
 
 func _deselect_unit() -> void:
 	active_unit = null
@@ -661,7 +621,7 @@ func _on_reset_camera_pressed() -> void:
 
 func _on_toggle_coords_pressed() -> void:
 	hex_grid.show_coordinates = not hex_grid.show_coordinates
-	toggle_coords_button.text = "Tile IDs: ON" if hex_grid.show_coordinates else "Tile IDs: OFF"
+	ui_controller.set_toggle_coords_text(hex_grid.show_coordinates)
 
 func _apply_faction_theme_to_ui() -> void:
 	ui_controller.apply_faction_theme()
