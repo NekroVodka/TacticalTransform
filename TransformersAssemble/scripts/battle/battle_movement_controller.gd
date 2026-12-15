@@ -13,9 +13,6 @@ func setup(p_scene: Node3D, p_hex_grid) -> void:
 	hex_grid = p_hex_grid
 
 func show_movement_range(active_unit) -> void:
-	# Quitar estado MOVEMENT previo de todos los tiles (solo este tipo de highlight).
-	# No usamos clear_highlights() ya que este borra todos los estados (incluyendo HOVER/SELECTED)
-	# y causa parpadeo al interactuar con el ratón.
 	for t in hex_grid.tiles.values():
 		if t.current_state == HexTile.TileState.MOVEMENT:
 			t.set_base_state(HexTile.TileState.NORMAL)
@@ -23,7 +20,7 @@ func show_movement_range(active_unit) -> void:
 	if active_unit == null or active_unit.current_tile == null:
 		return
 	var origin = active_unit.current_tile
-	var max_range = 3
+	var max_range := 3
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
@@ -36,7 +33,6 @@ func show_movement_range(active_unit) -> void:
 			continue
 		tile_list.append(t)
 		t.set_tile_state(HexTile.TileState.MOVEMENT)
-	# Restablecer tile seleccionado si existe
 	if hex_grid.selected_tile and is_instance_valid(hex_grid.selected_tile):
 		hex_grid.selected_tile.set_selected(true)
 
