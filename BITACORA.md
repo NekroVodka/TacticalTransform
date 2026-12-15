@@ -254,7 +254,7 @@ Commits realizados en esta sesión:
 - Pasos 0, 1, 2, 3, 4, 6, 7: **COMPLETADOS Y VALIDADOS**.
 - Paso 5: 5.1 (UI), 5.2 (input), 5.3 (movimiento), **5.4 (turno/reglas -> `battle_turn_controller.gd`) COMPLETADO Y VALIDADO** (commit `2183406`, validado en Godot 4.7.2). Bloque 5 cerrado: `battle_scene.gd` bajo de 538 a 456 lineas y delega en 4 controllers (`ui`, `input`, `movement`, `turn`).
 - Paso 8.A: **Dash (2 TL, 2 hex) COMPLETADO Y VALIDADO** en Godot 4.7.2 (commit 2fcdb58, docs 64d337).
-- Paso 8.D: **HUD de Timeline + acciones + log de combate COMPLETADO** (commit 4cca68a, pendiente de validar en Godot 4.7.2).
+- Paso 8.D: **HUD de Timeline + acciones + log de combate COMPLETADO Y VALIDADO** en Godot 4.7.2 (commit 4cca68a).
 - Paso 8.B-E: pendiente. NOTA: B (armas reales) requiere las tarjetas de personaje de la build 1.0: 6 personajes (3 Autobots + 3 Decepticons). Quedan: B (armas reales, tras tarjetas), C (LoS/terreno), E (escuadras/objetivos).
 
 ### Commits finales de la sesion
