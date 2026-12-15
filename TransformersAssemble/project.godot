@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 GameSettings="*res://scripts/autoload/game_settings.gd"
 GameState="*res://scripts/autoload/game_state.gd"
+ErrorLogger="*res://scripts/autoload/error_logger.gd"
 
 [display]
 

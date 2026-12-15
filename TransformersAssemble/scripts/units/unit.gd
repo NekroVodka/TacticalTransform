@@ -20,6 +20,7 @@ var owner_player_id: int = 1  # 1 o 2
 
 # --- Estado dinámico ---
 var hp: int = 0
+var shields: int = 0
 var timeline_position: int = 0
 var is_deployed: bool = false
 var current_tile: HexTile = null
@@ -158,3 +159,7 @@ func select() -> void:
 ## Deselect visual (opcional, por ahora sin efecto visual distinto).
 func deselect() -> void:
 	pass
+
+## Devuelve la cantidad de escudos activos.
+func get_shields() -> int:
+	return shields

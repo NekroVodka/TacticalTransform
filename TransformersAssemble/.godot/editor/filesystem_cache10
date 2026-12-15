@@ -1,5 +1,5 @@
 78098b89c88a74ebe8c20117b8754620
-::res://::1797333948
+::res://::1797335159
 icon.svg::CompressedTexture2D::6750304282438916764::1797321797::1797331856::1::::<><><>0<>0<>8631a835a9b2b63596f89200063f1694<>res://.godot/imported/icon.svg-218a8f2b3041327d8a5756f3a245f83b.ctex::
 ::res://scenes/::1797332102
 main_menu.tscn::PackedScene::9081156425744432884::1797321797::0::1::::<><><>0<>0<><>::res://scripts/main_menu.gd
@@ -12,8 +12,9 @@ main_menu.gd::GDScript::553970821427747565::1797321797::0::1::::<>Control<><>0<>
 ::res://scripts/autoload/::1797333574
 game_settings.gd::GDScript::3134224552717054054::1797321797::0::1::::<>Node<><>0<>0<><>::
 game_state.gd::GDScript::8462745055428009702::1797332102::0::1::::<>Node<><>0<>0<><>::
-::res://scripts/battle/::1797333574
-battle_scene.gd::GDScript::1318024093088832391::1797333902::0::1::::<>Node3D<><>0<>0<><>::
+::res://scripts/battle/::1797334993
+battle_scene.gd::GDScript::1318024093088832391::1797335099::0::1::::<>Node3D<><>0<>0<><>::
+combat_system.gd::GDScript::2542742450245741785::1797334993::0::1::::CombatSystem<>Node<><>0<>0<><>::
 ::res://scripts/board/::1797321797
 board_manager.gd::GDScript::5802575351046353197::1797321797::0::1::::BoardManager<>Node3D<><>0<>0<><>::
 hex_grid.gd::GDScript::2648714163785370492::1797321797::0::1::::HexGrid<>Node3D<><>0<>0<><>::
