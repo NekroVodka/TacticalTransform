@@ -1,5 +1,4 @@
 extends Node
-class_name GameState
 
 ## Estado global de la partida (Timeline, activaciones, VP, log).
 ## Sustituye la selección libre de unidades por activación regulada por la pista de Timeline.

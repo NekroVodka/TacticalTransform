@@ -120,6 +120,7 @@ Al abrir Godot 4.7 aparecieron estos errores de parse:
 | `battle_scene.gd:160 - Unexpected "?" in source. If you want a ternary operator, use "truthy_value if true_condition else falsy_value"` | Se usó ternario estilo C `cond ? a : b` en lugar de GDScript `a if cond else b`. | Corregido a `var base: HexTile = base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2`. |
 | `battle_scene.gd:80,81 - Expected end of statement after expression, found ":" instead` | Declaraciones `base_tile_p1 := ...` con `:=` ambiguas en ese contexto. | Cambiado a `var base_tile_p1: HexTile = ...` y `var base_tile_p2: HexTile = ...`. |
 | `battle_scene.gd` - conexión de señal | `GameState.game_ended.connect(...)` referenciaba la señal antigua. | Cambiado a `GameState.game_ended_signal.connect(_on_game_ended)`. |
+| `game_state.gd:2 - Class "GameState" hides an autoload singleton` | `class_name GameState` en el script choca con el autoload registrado como `GameState` en `project.godot`. | Eliminado `class_name GameState` del script. El autoload ya lo expone como singleton global `GameState`. |
 
 ## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
 
@@ -128,7 +129,7 @@ Al abrir Godot 4.7 aparecieron estos errores de parse:
 **Archivos creados:**
 | Archivo | Tipo | Rol |
 |---------|------|-----|
-| `TransformersAssemble/scripts/autoload/game_state.gd` | Autoload (`class_name GameState`) | Estado global de partida: phase (1-2), current_timeline_space (1-10), current_player_id, last_player_to_act, VP, lista de unidades, log, señales. Métodos: register_unit, get_units_on_space, get_next_activating_unit, advance_timeline_space, pay_timeline_cost, start_activation, end_activation, add_vp. |
+| `TransformersAssemble/scripts/autoload/game_state.gd` | Autoload (sin `class_name`, registrado en `project.godot`) | Estado global de partida: phase (1-2), current_timeline_space (1-10), current_player_id, last_player_to_act, VP, lista de unidades, log, señales. Métodos: register_unit, get_units_on_space, get_next_activating_unit, advance_timeline_space, pay_timeline_cost, start_activation, end_activation, add_vp. |
 
 **Archivos modificados:**
 | Archivo | Cambio principal |
