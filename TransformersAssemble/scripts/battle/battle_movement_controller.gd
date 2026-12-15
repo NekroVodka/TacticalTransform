@@ -2,7 +2,7 @@
 
 ## Movement/path helper for battle scene (incremental extraction).
 
-var scene: Node3D
+var scene
 var hex_grid
 var is_moving := false
 var move_path := []
@@ -22,8 +22,8 @@ func show_movement_range(active_unit) -> void:
 	tile_list := []
 	if active_unit == null or active_unit.current_tile == null:
 		return
-	var origin: HexTile = active_unit.current_tile
-	var max_range := 3
+	var origin = active_unit.current_tile
+	var max_range = 3
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
@@ -40,10 +40,10 @@ func show_movement_range(active_unit) -> void:
 	if hex_grid.selected_tile and is_instance_valid(hex_grid.selected_tile):
 		hex_grid.selected_tile.set_selected(true)
 
-func build_simple_path(start: HexTile, goal: HexTile, max_cost: int) -> Array[HexTile]:
-	var queue: Array[HexTile] = [start]
-	var came_from: Dictionary = {}
-	var cost_so_far: Dictionary = {}
+func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
+	var queue = [start]
+	var came_from = {}
+	var cost_so_far = {}
 	var start_key := start.tile_id
 	came_from[start_key] = null
 	cost_so_far[start_key] = 0
@@ -77,8 +77,8 @@ func build_simple_path(start: HexTile, goal: HexTile, max_cost: int) -> Array[He
 	if not came_from.has(goal_key):
 		return []
 
-	var path: Array[HexTile] = []
-	var cur: Variant = goal
+	var path = []
+	var cur = goal
 	while cur != null:
 		var cur_tile := cur as HexTile
 		path.insert(0, cur_tile)
