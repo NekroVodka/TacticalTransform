@@ -35,12 +35,16 @@ var is_moving: bool = false
 var move_path: Array[HexTile] = []
 var move_speed: float = 6.0
 
+# Sistema de combate
+var combat_system: CombatSystem
+
 func _ready() -> void:
 	_connect_signals()
 	_setup_ui()
 	_initialize_board_state()
 	_apply_faction_theme_to_ui()
 	_configure_ui_mouse_filters()
+	_init_combat_system()
 
 func _connect_signals() -> void:
 	back_button.pressed.connect(_on_back_pressed)
@@ -56,6 +60,14 @@ func _connect_signals() -> void:
 	GameState.activation_ended.connect(_on_game_state_activation_ended)
 	GameState.timeline_space_changed.connect(_on_timeline_space_changed)
 	GameState.phase_changed.connect(_on_phase_changed)
+
+func _init_combat_system() -> void:
+	combat_system = CombatSystem.new()
+	add_child(combat_system)
+	combat_system.combat_started.connect(_on_combat_started)
+	combat_system.combat_finished.connect(_on_combat_finished)
+	combat_system.damage_applied.connect(_on_damage_applied)
+	combat_system.unit_defeated.connect(_on_unit_defeated_from_combat)
 
 func _setup_ui() -> void:
 	controls_label.text = "LMB: Seleccionar / mover unidad activa  |  RMB drag: Orbitar  |  MMB drag: Pan  |  WASD: Pan  |  Q/E: Rotar  |  Wheel/R/F: Zoom"
@@ -522,6 +534,25 @@ func _deselect_unit() -> void:
 
 func _on_unit_selected_signal(p_unit: Unit) -> void:
 	_select_unit(p_unit)
+
+func _on_combat_started(attacker: Unit, target: Unit) -> void:
+	status_label.text = "%s ataca a %s" % [attacker.unit_data.display_name, target.unit_data.display_name]
+
+func _on_combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool) -> void:
+	if target_defeated:
+		status_label.text = "%s derrota a %s (%d daño)" % [attacker.unit_data.display_name, target.unit_data.display_name, damage_dealt]
+	else:
+		status_label.text = "%s inflige %d daño a %s" % [attacker.unit_data.display_name, damage_dealt, target.unit_data.display_name]
+
+func _on_damage_applied(unit: Unit, damage: int, hp_remaining: int) -> void:
+	_update_unit_info(unit)
+
+func _on_unit_defeated_from_combat(unit: Unit) -> void:
+	status_label.text = "%s ha sido derrotado" % [unit.unit_data.display_name]
+	if unit == active_unit:
+		_deselect_unit()
+	units.erase(unit)
+	GameState.unregister_unit(unit)
 
 # --- Botones de escena ---
 
