@@ -38,7 +38,7 @@ var _label: Label3D
 # State colors (can be overridden by grid)
 var state_colors: Dictionary = {
 	TileState.NORMAL: Color(0.20, 0.75, 0.90, 0.10),
-	TileState.HOVER: Color(0.95, 0.95, 1.00, 0.35),
+	TileState.HOVER: Color(0.30, 0.70, 1.00, 0.45),
 	TileState.SELECTED: Color(1.00, 0.85, 0.20, 0.45),
 	TileState.MOVEMENT: Color(0.20, 0.90, 0.45, 0.35),
 	TileState.ATTACK: Color(0.95, 0.25, 0.25, 0.35),
@@ -200,7 +200,7 @@ func _refresh_visual() -> void:
 	var outline_color := Color(0.35, 0.85, 1.0, 0.45)
 	match current_state:
 		TileState.HOVER:
-			outline_color = Color(1.0, 1.0, 1.0, 0.9)
+			outline_color = Color(0.5, 0.8, 1.0, 0.95)
 		TileState.SELECTED:
 			outline_color = Color(1.0, 0.85, 0.2, 0.95)
 		TileState.MOVEMENT:

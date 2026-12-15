@@ -44,6 +44,9 @@ func setup(p_unit_data: UnitData, p_owner_player_id: int, p_start_tile: HexTile)
 		place_on_tile(p_start_tile)
 		is_deployed = true
 
+	# Aplicar color de facción después de conocer el owner_player_id correcto
+	_update_visual()
+
 ## Coloca la unidad sobre un tile y ocupa ese hex.
 func place_on_tile(tile: HexTile) -> void:
 	if tile == null:
@@ -117,6 +120,7 @@ func _ensure_placeholder_visuals() -> void:
 		_collision = CollisionShape3D.new()
 		_collision.name = "CollisionShape3D"
 		add_child(_collision)
+	# SIEMPRE asignar shape, aunque el nodo venga de la escena
 	var box_shape := BoxShape3D.new()
 	box_shape.size = placeholder_size
 	_collision.shape = box_shape
@@ -126,8 +130,8 @@ func _update_visual() -> void:
 		return
 
 	# Color temporal por facción hasta que lleguen materiales reales.
-	# Autobot = azul/rojo, Decepticon = púrpura.
-	var color := Color(0.2, 0.6, 1.0, 1.0) if owner_player_id == 1 else Color(0.8, 0.2, 0.8, 1.0)
+	# Autobot = rojo, Decepticon = púrpura/morado.
+	var color := Color(0.8, 0.2, 0.2, 1.0) if owner_player_id == 1 else Color(0.8, 0.2, 0.8, 1.0)
 
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
