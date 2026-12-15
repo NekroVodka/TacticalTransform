@@ -44,7 +44,7 @@ func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
 	var queue = [start]
 	var came_from = {}
 	var cost_so_far = {}
-	var start_key := start.tile_id
+	var start_key: String = start.tile_id
 	came_from[start_key] = null
 	cost_so_far[start_key] = 0
 
@@ -73,7 +73,7 @@ func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
 				came_from[nk] = current
 				queue.append(next)
 
-	var goal_key := goal.tile_id
+	var goal_key: String = goal.tile_id
 	if not came_from.has(goal_key):
 		return []
 
