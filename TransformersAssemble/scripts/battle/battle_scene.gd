@@ -373,7 +373,7 @@ func _show_movement_range() -> void:
 		return
 	# movement controller handles movement highlights/pathability; we keep attack highlights here for now.
 	movement_controller.show_movement_range(active_unit)
-	var attack_tiles: Array = []
+	var attack_tiles: Array[HexTile] = []
 	for u in units:
 		if u.is_deployed and u.owner_player_id != active_unit.owner_player_id and u.current_tile:
 			var dist := combat_system.hex_distance(active_unit.current_tile, u.current_tile)
