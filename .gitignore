@@ -1,0 +1,17 @@
+﻿# Godot 4
+.godot/
+/.godot/
+*.translation
+
+# Mono/.NET (not used now, but safe)
+.mono/
+data_*/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+
+# Logs
+*.log
