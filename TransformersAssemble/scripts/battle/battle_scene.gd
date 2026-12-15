@@ -38,6 +38,9 @@ var move_speed: float = 6.0
 # Sistema de combate
 var combat_system: CombatSystem
 
+# Rango de ataque (placeholder hasta cartas de armas reales)
+var attack_range: int = 1
+
 func _ready() -> void:
 	_connect_signals()
 	_setup_ui()
@@ -162,6 +165,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Si hacemos clic en una unidad
 			var clicked_unit := _pick_unit_from_mouse(mb.position)
 			if clicked_unit:
+				# Si hay unidad activa desplegada y clickeamos enemiga en rango, atacar
+				if active_unit and active_unit.is_deployed and clicked_unit.owner_player_id != active_unit.owner_player_id:
+					var dist := combat_system.hex_distance(active_unit.current_tile, clicked_unit.current_tile)
+					if dist <= attack_range:
+						combat_system.resolve_attack(active_unit, clicked_unit)
+						# Terminar activación después de atacar (cambia turno)
+						GameState.end_activation(active_unit)
+						return
 				_select_unit(clicked_unit)
 				return
 
@@ -302,11 +313,25 @@ func _on_tile_selected(tile: HexTile) -> void:
 	selection_marker.visible = true
 	selection_marker.global_position = tile.global_position + Vector3(0, 0.06, 0)
 
-	# ¿Hay una unidad en este tile?
-	var unit_on_tile := tile.occupying_unit
-	if unit_on_tile is Unit:
-		_select_unit(unit_on_tile as Unit)
-		return
+	# Si hay unidad activa desplegada, intentar ataque primero
+	if active_unit and active_unit.is_deployed:
+		var unit_on_tile := tile.occupying_unit
+		if unit_on_tile is Unit:
+			var enemy := unit_on_tile as Unit
+			if enemy.owner_player_id != active_unit.owner_player_id:
+				# Unidad enemiga en este tile
+				var dist := combat_system.hex_distance(active_unit.current_tile, tile)
+				if dist <= attack_range:
+					# Ataque válido
+					combat_system.resolve_attack(active_unit, enemy)
+					return
+				else:
+					status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, attack_range]
+					return
+			else:
+				# Unidad aliada: seleccionarla
+				_select_unit(enemy)
+				return
 
 	# Si hay unidad activa y el tile es de movimiento, moverla
 	if active_unit and active_unit.is_deployed and tile.base_state == HexTile.TileState.MOVEMENT:
@@ -342,6 +367,14 @@ func _show_movement_range() -> void:
 		if t.is_passable and not t.is_occupied:
 			filtered.append(t)
 	hex_grid.highlight_tiles(filtered, HexTile.TileState.MOVEMENT)
+	# Resaltar tiles con unidades enemigas en rango de ataque (estado ATTACK)
+	var attack_tiles: Array[HexTile] = []
+	for u in units:
+		if u.is_deployed and u.owner_player_id != active_unit.owner_player_id and u.current_tile:
+			var dist := combat_system.hex_distance(active_unit.current_tile, u.current_tile)
+			if dist <= attack_range:
+				attack_tiles.append(u.current_tile)
+	hex_grid.highlight_tiles(attack_tiles, HexTile.TileState.ATTACK)
 	# Keep selected marker on unit
 	hex_grid.select_tile(active_unit.current_tile)
 
@@ -553,6 +586,8 @@ func _on_unit_defeated_from_combat(unit: Unit) -> void:
 		_deselect_unit()
 	units.erase(unit)
 	GameState.unregister_unit(unit)
+	# Eliminar el nodo de la unidad muerta del tablero
+	unit.queue_free()
 
 # --- Botones de escena ---
 

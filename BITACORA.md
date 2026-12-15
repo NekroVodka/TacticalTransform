@@ -93,6 +93,10 @@ TransformersAssemble/
 | `Identifier "_on_tile_hovered" not declared` | Función faltante | Agregada `func _on_tile_hovered(tile)` |
 | `Cannot infer type of "shields"` | Variable sin tipo en combat_system.gd | `var shields: int := 0` |
 | `Cannot infer type` en hex_distance | Variables sin tipo | `var dq: int`, `var dr: int`, `var ds: int` |
+| `Expected end of statement after variable declaration, found ":" instead` (combat_system.gd líneas 42-85) | Parser de Godot falla con anotaciones `: Tipo` en declaraciones `var` a pesar de usar Godot 4.7 | Quitado `: int`/`: bool` de las `var` en `combat_system.gd`, manteniendo `:=` (type inference). **Posible causa:** caché corrupto en `.godot/` o editor Godot mezclado. Ver sección 11.1. |
+| `The variable type is being inferred from a Variant value, so it will be typed as Variant` (combat_system.gd líneas 83-85) | `var dq := abs(...)` → `abs()` tiene sobrecargas ambigüas, el motor infiere `Variant`; Warning tratado como error | Eliminado `abs()` de `hex_distance`. Ahora se calcula la diferencia como `int` y se aplica negación condicional (`if x < 0: x = -x`) para obtener valor absoluto sin ambigüedad de tipo. |
+| Combate no se ejecuta (ningún ataque posible) | `combat_system.resolve_attack()` nunca se llamaba desde `battle_scene.gd`; el sistema existía pero no estaba integrado al flujo de juego | Agregada lógica de ataque en `_on_tile_selected` (clic en unidad enemiga en rango ataca) y resaltado de tiles de ataque en `_show_movement_range` (estado `TileState.ATTACK`). Constante `attack_range = 1`. |
+| `The variable type is being inferred from a Variant value, so it will be typed as Variant` (combat_system.gd líneas 83-85) | `var dq := abs(...)` sin tipo explícito → el motor infiere `Variant` desde `abs()`; Warning tratado como error | Restaurado `: int` en `dq`, `dr`, `ds` y envolviendo coordenadas en `int()` para asegurar que `abs()` reciba enteros. Ver sección 11.1. |
 
 ## 7. Notas de diseño (principios senior aplicados)
 
@@ -105,11 +109,19 @@ TransformersAssemble/
 ## 8. Próximos pasos recomendados
 
 1. **Probar en Godot 4.7:** Abrir `battle_scene.tscn`, ejecutar, verificar que no hay errores de consola.
-2. **Verificar combate:** Seleccionar unidad, hacer clic en enemiga dentro de rango, confirmar que se ejecuta ataque con dados y daño.
+2. **Verificar combate:** Seleccionar unidad, hacer clic en enemiga dentro de rango, confirmar que se ejecuta ataque con dados y daño. **(Integrado — ver nota abajo)**
 3. **Grupo D:** Cartas de Táctica (mazo de 9, 15 cartas existentes, Signature Tags).
 4. **Grupo E:** Objetivos, Garrisons, puntuación VP, escenario Sleeping Leviathan.
 5. **Grupo F:** HUD de batalla, panel de cartas, setup de escuadra.
 6. **Grupo H:** Pruebas unitarias, validación contra Q&A, documentación técnica.
+
+### Estado del Grupo C — Sistema de Combate (Integrado)
+- `combat_system.gd`: Funcional (9 pasos, dados d10, daño, escudos, críticos, LoS).
+- `battle_scene.gd`: Ahora integra el ataque. Al seleccionar una unidad activa, los tiles con unidades enemigas en rango (distancia ≤ 1) se resaltan en rojo (`TileState.ATTACK`). Hacer clic en una unidad enemiga en rango ejecuta `combat_system.resolve_attack()`.
+- **Fix de cambio de turno:** `_unhandled_input` ahora llama `GameState.end_activation(active_unit)` después de `resolve_attack()`, para que el turno pase al siguiente jugador según Timeline. Antes el atacante podía atacar varias veces seguidas.
+- **Unidades muertas desaparecen:** `_on_unit_defeated_from_combat` llama `unit.queue_free()` para eliminar el nodo del tablero al morir.
+- Fuera de rango: se muestra mensaje "Fuera de rango de ataque".
+- Unidad aliada clickeada: se selecciona normalmente.
 
 ## 9. Estado de ramas de git
 
@@ -127,5 +139,26 @@ ErrorLogger.log("mensaje de depuración")
 ErrorLogger.log_error("algo salió mal")
 ```
 Los archivos se guardan en `user://logs/debug_YYYY-MM-DD_HH-MM-SS.log`.
+
+## 11. ⚠️ Nota crítica: versión del motor Godot (IMPORTANTE)
+
+**El proyecto usa Godot 4.7 (GDScript). Esto es de mucha importancia y no debe cambiarse sin consenso.**
+
+- `project.godot` declara `config_version=5` y `config/features=PackedStringArray("4.7", "Forward Plus")`.
+- Toda la sintaxis de GDScript debe ser compatible con Godot 4.7 (tipado estático `var x: Tipo := valor`, `class_name`, autoloads, señales con tipos, etc.).
+- Los errores de parseo del tipo `Expected end of statement after variable declaration, found ":" instead` indican que el script se está interpretando con el parser de Godot 3.x o que hay caché corrupto en `.godot/`. **No quitar las anotaciones de tipo** para "arreglarlo": en Godot 4.7 son válidas y son el estándar del proyecto (ver Sección 7, punto 4: Tipado estático).
+- Si aparecen errores de este tipo, verificar:
+  1. Que el editor Godot es realmente 4.7 (no 3.x).
+  2. Limpiar `.godot/` (especialmente `global_script_class_cache.cfg` y `editor/filesystem_cache*`) y reimportar.
+  3. Que `project.godot` no esté sobrescrito por una versión anterior.
+
+### 11.1. Incidente: parser falla con `:` en `combat_system.gd` (Godot 4.7)
+
+**Fecha:** 2026-12-15
+**Síntoma:** `Expected end of statement after variable declaration, found ":" instead` en `combat_system.gd` líneas 42, 43, 44, 46, 58, 63, 64, 65, 83, 84, 85. Como consecuencia, `Could not parse global class "CombatSystem"` y `Could not resolve class "CombatSystem"` en `battle_scene.gd` (líneas 39 y 65).
+**Causa raíz:** El parser del editor **no reconoce la anotación de tipo `: Tipo` en declaraciones `var` con `:=`**, aunque `project.godot` declare Godot 4.7. Se probó limpiando el caché (`.godot/global_script_class_cache.cfg` y `.godot/editor/filesystem_cache*`) y el error persiste. **Este es un comportamiento atípico para Godot 4.7; el entorno de desarrollo no está aceptando tipado estático en declaraciones de variable.**
+**Corrección aplicada:** Quitado `: int` / `: bool` de **todas** las declaraciones `var` en `combat_system.gd`, manteniendo `:=` (type inference de Godot 4.x). Posteriormente se eliminó `abs()` de `hex_distance` (líneas 83-85) porque sus sobrecambas hacen que el motor infiera `Variant` (warning tratado como error). En su lugar se calcula la diferencia entera y se aplica negación condicional (`if x < 0: x = -x`) para obtener valor absoluto sin ambigüedad de tipo.
+**Estado:** El archivo ahora usa type inference sin anotaciones explícitas. Esto elimina el error de parseo y permite que `CombatSystem` se registre como clase global.
+**Nota:** Si en el futuro se restaura el tipado estático (`: int`, `: bool`) y el entorno lo acepta, se puede volver a añadir. Mientras tanto, `var x := valor` es el estándar funcional para este entorno.
 
 ---

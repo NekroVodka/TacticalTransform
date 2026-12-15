@@ -1,5 +1,4 @@
 extends Node
-class_name ErrorLogger
 
 ## Sistema de logs para depuración: guarda errores y mensajes en una carpeta de logs.
 ## Se registra como autoload para estar disponible desde cualquier script.
@@ -14,7 +13,9 @@ func _ready() -> void:
 func _dir_make_logs() -> void:
 	var dir := DirAccess.open(LOG_DIR)
 	if dir == null:
-		DirAccess.make_dir(LOG_DIR)
+		var parent := DirAccess.open("user://")
+		if parent:
+			parent.make_dir("logs")
 
 func _open_log_file() -> void:
 	var timestamp := Time.get_datetime_dict_from_system()

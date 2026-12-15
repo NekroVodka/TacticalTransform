@@ -39,11 +39,11 @@ func resolve_attack(attacker: Unit, target: Unit) -> void:
 	# Paso 4: Respuestas [Before Attack Roll] - placeholder (expansible)
 
 	# Paso 5: Tirar dados d10
-	var hits: int := 0
-	var critical: bool := false
-	var dice_count: int := DEFAULT_STRENGTH
+	var hits := 0
+	var critical := false
+	var dice_count := DEFAULT_STRENGTH
 	for i in range(dice_count):
-		var roll: int := randi_range(1, 10)
+		var roll := randi_range(1, 10)
 		if roll == 1:
 			continue  # fallo automático
 		elif roll >= 9:
@@ -55,14 +55,14 @@ func resolve_attack(attacker: Unit, target: Unit) -> void:
 	# Paso 6: Respuestas [After Attack Roll] - placeholder (expansible)
 
 	# Paso 7: Efecto crítico (una sola vez por ataque)
-	var critical_bonus: int := 0
+	var critical_bonus := 0
 	if critical:
 		critical_bonus = 2  # Damage +2 placeholder
 
 	# Paso 8: Calcular daño y aplicar escudos
-	var raw_damage: int := hits + critical_bonus
-	var shields: int := int(attacker.get_shields()) if attacker.has_method("get_shields") else 0
-	var damage_after_shields: int := maxi(0, raw_damage - shields)
+	var raw_damage := hits + critical_bonus
+	var shields := int(attacker.get_shields()) if attacker.has_method("get_shields") else 0
+	var damage_after_shields := maxi(0, raw_damage - shields)
 
 	# Paso 9: Aplicar daño al objetivo
 	target.take_damage(damage_after_shields)
@@ -80,9 +80,15 @@ func resolve_attack(attacker: Unit, target: Unit) -> void:
 func hex_distance(a: HexTile, b: HexTile) -> int:
 	if a == null or b == null:
 		return 999
-	var dq: int := abs(a.axial_coordinates.x - b.axial_coordinates.x)
-	var dr: int := abs(a.axial_coordinates.y - b.axial_coordinates.y)
-	var ds: int := abs((-a.axial_coordinates.x - a.axial_coordinates.y) - (-b.axial_coordinates.x - b.axial_coordinates.y))
+	var dq := int(a.axial_coordinates.x) - int(b.axial_coordinates.x)
+	var dr := int(a.axial_coordinates.y) - int(b.axial_coordinates.y)
+	var ds := (-int(a.axial_coordinates.x) - int(a.axial_coordinates.y)) - (-int(b.axial_coordinates.x) - int(b.axial_coordinates.y))
+	if dq < 0:
+		dq = -dq
+	if dr < 0:
+		dr = -dr
+	if ds < 0:
+		ds = -ds
 	return maxi(dq, maxi(dr, ds))
 
 ## Verifica si hay línea de visión entre dos tiles (placeholder simplificado).
