@@ -252,5 +252,11 @@ Commits realizados en esta sesión:
 
 ### Estado del plan de accion
 - Pasos 0, 1, 2, 3, 4, 6, 7: **COMPLETADOS Y VALIDADOS**.
-- Paso 5: 5.1 (UI), 5.2 (input), 5.3 (movimiento) extraidos; **5.4 (turno/reglas -> `battle_turn_controller.gd`) PENDIENTE**.
+- Paso 5: 5.1 (UI), 5.2 (input), 5.3 (movimiento), **5.4 (turno/reglas -> `battle_turn_controller.gd`) COMPLETADO Y VALIDADO** (commit `2183406`, validado en Godot 4.7.2). Bloque 5 cerrado: `battle_scene.gd` bajo de 538 a 456 lineas y delega en 4 controllers (`ui`, `input`, `movement`, `turn`).
 - Paso 8: siguiente iteracion (Dash, armas reales, LoS, escuadras, HUD).
+
+### Commits finales de la sesion
+- `1ea7bd6` Fix raiz movimiento: registro logico de tiles (separado del estado visual)
+- `8c8dd52` Coherencia de tipos: cadena Array[HexTile] de extremo a extremo
+- `c6cf6f8` Docs: pasos 4 y 7 validados
+- `2183406` Refactor 5.4: `battle_turn_controller.gd` extraido (validado)
