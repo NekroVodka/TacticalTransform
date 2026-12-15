@@ -260,3 +260,25 @@ Commits realizados en esta sesión:
 - `8c8dd52` Coherencia de tipos: cadena Array[HexTile] de extremo a extremo
 - `c6cf6f8` Docs: pasos 4 y 7 validados
 - `2183406` Refactor 5.4: `battle_turn_controller.gd` extraido (validado)
+- `2fcdb58` Paso 8.A: **Dash como accion principal** (2 TL, 2 hex)
+
+## 13. Paso 8.A - Dash como accion principal (Gundam Assemble)
+
+**Regla implementada:** Dash = accion principal que cuesta 2 TL y mueve la unidad hasta 2 hexagones. Cuenta como la accion principal de la activacion (no se puede atacar despues). Max. 1 Dash por activacion (flag `has_dashed`). Se puede combinar con el Advance opcional (mover hasta 3 antes del Dash).
+
+**Flujo:**
+1. Jugador pulsa `Espacio` o el boton "Dash (2 TL)" → `turn_controller.start_dash_mode()`: rango 2 se pinta naranja (`TileState.DASH`), `dash_pending = true`.
+2. Clic en hex naranja → `turn_controller.try_dash(tile)`: paga 2 TL (`GameState.pay_timeline_cost`), marca `has_dashed`, reusa la animacion de `movement_controller` y marca `pending_action_end`.
+3. Al completar el movimiento, `battle_scene._finish_move()` llama `GameState.end_activation()`: como el TL ya se pago, `end_activation()` **no suma +1 extra** (consistente con la regla de ataque).
+4. `Esc` cancela el modo Dash y vuelve al rango de Advance (verde).
+
+**Archivos tocados:**
+- `scripts/board/hex_tile.gd`: `TileState.DASH` (naranja) + color/outline.
+- `scripts/battle/battle_movement_controller.gd`: `movement_dash_tiles` (registro logico), `show_dash_range()` (rango 2), `is_dash_tile()`, `clear_dash_range()`, `clear_all_ranges()`, `_show_range()` generalizado.
+- `scripts/battle/battle_turn_controller.gd`: `dash_pending`, `has_dashed`, `DASH_TL_COST = 2`, `start_dash_mode()`, `cancel_dash_mode()`, `try_dash()`, reset por activacion.
+- `scripts/battle/battle_scene.gd`: `pending_action_end`, teclas `Space`/`Esc`, clic en modo Dash, fin de activacion post-Dash, boton Dash.
+- `scenes/battle/battle_scene.tscn`: `DashButton` en el TopBar.
+- `scripts/battle/battle_ui_controller.gd`: controles actualizados.
+- `scripts/battle/battle_input_controller.gd`: hover ignora tiles DASH (como MOVEMENT).
+
+**Hecho cuando:** validado en Godot 4.7.2 (mover/atacar/Dash/pasar con costes TL correctos y alternancia de turno).
