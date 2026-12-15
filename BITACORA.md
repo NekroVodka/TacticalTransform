@@ -122,6 +122,66 @@ Al abrir Godot 4.7 aparecieron estos errores de parse:
 | `battle_scene.gd` - conexión de señal | `GameState.game_ended.connect(...)` referenciaba la señal antigua. | Cambiado a `GameState.game_ended_signal.connect(_on_game_ended)`. |
 | `game_state.gd:2 - Class "GameState" hides an autoload singleton` | `class_name GameState` en el script choca con el autoload registrado como `GameState` en `project.godot`. | Eliminado `class_name GameState` del script. El autoload ya lo expone como singleton global `GameState`. |
 
+## 8. Grupo B — ARQUITECTURA DIVIDIDA (2026-12-15)
+
+El código se ha dividido en scripts pequeños, cada uno con una sola responsabilidad:
+
+| Archivo | Responsabilidad |
+|---------|-----------------|
+| `scripts/autoload/turn_manager.gd` | Orden de activación por Timeline, limpieza de units freed, get_next_activating_unit |
+| `scripts/battle/battle_input.gd` | Raycast, picking de unidad y tile, input del ratón |
+| `scripts/battle/movement_system.gd` | Pathfinding BFS, animación de movimiento, get_reachable_tiles |
+| `scripts/battle/battle_ui.gd` | Actualización de paneles: info unidad, info tile, modo, estado |
+| `scripts/battle/battle_scene.gd` | Orquestador ligero: conecta todo, no contiene lógica compleja |
+| `scripts/autoload/game_state.gd` | Estado global (phase, timeline, VP), registro de unidades, señales |
+
+**Archivos modificados:**
+- `project.godot`: añadido `TurnManager` como autoload.
+
+**Próximo paso:** Probar en Godot 4.7 que:
+1. Se ven ambos bloques (Autobot y Decepticon) en zona de reserva separados.
+2. Hacer clic en Autobot (Jugador 1) lo despliega en A01 y muestra hexes verdes.
+3. Mover a hex verde avanza Timeline y pasa al Jugador 2.
+4. Reset Camera funciona.
+5. Volver al menú y entrar de nuevo no crashea.
+
+## 8. Grupo B — CORRECCIONES PENDIENTE DE PRUEBA EN GODOT 4.7 (2026-12-15)
+
+### Nueva corrección aplicada localmente (SIN pushear aún)
+
+| Problema | Causa raíz | Corrección aplicada |
+|----------|------------|---------------------|
+| **Solo se veía el bloque Decepticon** | Ambas unidades de reserva se colocaban en `Vector3(-25.0, 5.0, 0.0)` (misma posición). El Decepticon se crea después y queda "encima" del Autobot. El raycast del ratón solo detectaba al de arriba. | `unit.gd._update_visual()`: si está en reserva (`current_tile == null`), posición distinta por jugador: P1 en `(-25, 5, -10)`, P2 en `(-25, 5, 10)`. Ahora se ven ambos bloques separados en la zona de reserva. |
+| **Reset Camera no funcionaba** | `_on_reset_camera_pressed` solo actuaba si había `active_unit` con `current_tile`. Al inicio las unidades están en reserva, sin tile, así que el botón no hacía nada. | `battle_scene.gd._on_reset_camera_pressed()`: ahora siempre ejecuta `focus_on` y `set_zoom`. Si hay unidad activa desplegada, enfoca su tile. Si no, centra en `Vector3.ZERO` (centro del tablero). |
+
+## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
+
+Correcciones aplicadas localmente (SIN pushear aún, pendiente de tu aprobación):
+
+### Problema raíz identificado
+Cuando funcionaba (Grupo A), las unidades se creaban DESPLEGADAS en H07 y O08 (visibles en el tablero). En el Grupo B, las unidades se crean en RESERVA (`current_tile = null`), por lo que `unit.gd._update_visual()` no ajustaba `position.y` y ambas unidades se quedaban en `Vector3.ZERO` (0,0,0), apiladas y fuera del tablero. El usuario no las veía, no podía hacer clic, por lo que "no se podían seleccionar".
+
+| Problema | Causa | Corrección aplicada |
+|----------|-------|---------------------|
+| `Identifier "_on_tile_hovered" not declared` | Señal sin función destino | Agregada `func _on_tile_hovered(tile: HexTile) -> void:` |
+| `UNUSED_VARIABLE` / `SHADOWED_VARIABLE` líneas 80-81 | `var base_tile_p1/p2` redeclarados como locales | Quitado `var`, ahora asignan a miembros de clase |
+| `Class "GameState" hides an autoload singleton` | `class_name` duplicaba el autoload | Eliminado `class_name GameState` |
+| `Variable "game_ended" same name as signal` | Conflicto señal/variable | Señal → `game_ended_signal`, var → `_game_ended` |
+| `Unexpected "?"` (ternario C-style) | `cond ? a : b` no es GDScript | Cambiado a `a if cond else b` |
+| `Cannot get class 'Unit'` | `type="Unit"` en tscn sin ClassDB | `type="Area3D"` + `script = ExtResource` |
+| `Identifier "GD" not declared` | `GD.load` no existe en Godot 4.x | `load()` directo |
+| **Unidades en reserva invisibles (0,0,0)** | `_update_visual` solo ajusta `position.y` si hay `current_tile`; sin tile, se quedan en Vector3.ZERO | `unit.gd._update_visual()`: si no hay `current_tile`, posicionar en `Vector3(-25.0, 5.0, 0.0)` (área de reserva visible fuera del tablero) |
+| **No se puede re-seleccionar unidad activa desplegada** | Línea 164 retornaba temprano si `active_unit == p_unit and is_deployed` | Ahora permite re-seleccionar para volver a mostrar rango de movimiento |
+
+## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
+
+Correcciones aplicadas localmente (SIN pushear aún, pendiente de tu aprobación):
+
+| Problema | Causa | Corrección aplicada |
+|----------|-------|---------------------|
+| `Identifier "_on_tile_hovered" not declared` | La señal `hex_grid.tile_hovered.connect(_on_tile_hovered)` referenciaba una función que no existía en `battle_scene.gd`. | Agregada `func _on_tile_hovered(tile: HexTile) -> void:` que llama a `_show_tile_info(tile, true)` y respeta `is_moving`. |
+| `UNUSED_VARIABLE` / `SHADOWED_VARIABLE` en líneas 80-81 | `base_tile_p1` y `base_tile_p2` se redeclaraban con `var` dentro de `_initialize_board_state`, shadowing a los miembros de clase declarados en líneas 31-32. | Quitado `var` en esas líneas; ahora solo asignan a los miembros de clase existentes. |
+
 ## 8. Grupo B completado (implementación de código) — Sistema de Timeline y Activaciones (2026-12-15)
 
 **Objetivo:** Implementar el sistema de Timeline de Gundam Assemble (2 Phases × 10 espacios, orden de activación por pista, despliegue desde Base, costes de TL). Sustituir la selección libre de unidades por activación regulada por GameState.

@@ -137,6 +137,15 @@ func _update_visual() -> void:
 	# Elevación visual según el tile actual
 	if current_tile:
 		position.y = current_tile.elevation * 0.25 + 0.25
+	else:
+		# Unidad en reserva: posición visual fuera del tablero (área de reserva)
+		# Separar por jugador para que no queden una encima de otra
+		var reserve_offset := Vector3(-25.0, 5.0, 0.0)
+		if owner_player_id == 2:
+			reserve_offset.z = 10.0
+		else:
+			reserve_offset.z = -10.0
+		position = reserve_offset
 
 ## Selecciona esta unidad (llamado desde BattleScene).
 func select() -> void:

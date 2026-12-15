@@ -32,7 +32,7 @@ func _ready() -> void:
 # --- Registro de unidades ---
 
 func register_unit(unit: Unit) -> void:
-	if unit == null:
+	if unit == null or not is_instance_valid(unit):
 		return
 	if not units.has(unit):
 		units.append(unit)
@@ -42,15 +42,27 @@ func register_unit(unit: Unit) -> void:
 		])
 
 func unregister_unit(unit: Unit) -> void:
+	if unit == null:
+		return
 	units.erase(unit)
+
+# --- Limpieza de referencias muertas ---
+
+func _cleanup_invalid_units() -> void:
+	"""Elimina del array unidades que ya fueron liberadas (freed) al cambiar de escena."""
+	var valid: Array[Unit] = []
+	for u in units:
+		if is_instance_valid(u):
+			valid.append(u)
+	units = valid
 
 # --- Consultas de Timeline ---
 
 func get_units_on_space(space: int) -> Array[Unit]:
-	"""Devuelve todas las unidades (desplegadas o en reserva) cuya ficha está en el espacio de Timeline dado."""
+	"""Devuelve todas las unidades válidas (desplegadas o en reserva) cuya ficha está en el espacio de Timeline dado."""
 	var result: Array[Unit] = []
 	for u in units:
-		if u.timeline_position == space:
+		if is_instance_valid(u) and u.timeline_position == space:
 			result.append(u)
 	return result
 
@@ -85,14 +97,35 @@ func get_next_activating_unit() -> Unit:
 	if _game_ended:
 		return null
 
-	var units_here := get_units_on_space(current_timeline_space)
-	if units_here.is_empty():
-		# Nadie en este espacio: avanzar y seguir buscando
-		advance_timeline_space()
-		return get_next_activating_unit()
+	# Limpiar referencias muertas antes de buscar
+	_cleanup_invalid_units()
 
-	var ordered := _order_units_same_space(units_here)
-	return ordered[0] if ordered.size() > 0 else null
+	if units.is_empty():
+		return null
+
+	var start_space := current_timeline_space
+	var iterations := 0
+	var max_iterations := TIMELINE_SPACES_PER_PHASE * TOTAL_PHASES + 1
+
+	while iterations < max_iterations:
+		var units_here := get_units_on_space(current_timeline_space)
+		if not units_here.is_empty():
+			var ordered := _order_units_same_space(units_here)
+			if ordered.size() > 0:
+				return ordered[0]
+		# Avanzar al siguiente espacio
+		current_timeline_space += 1
+		if current_timeline_space > TIMELINE_SPACES_PER_PHASE:
+			current_timeline_space = 1
+			phase += 1
+			if phase > TOTAL_PHASES:
+				phase = TOTAL_PHASES
+		iterations += 1
+		if current_timeline_space == start_space:
+			# Damos la vuelta completa y no hay unidades válidas
+			break
+
+	return null
 
 # --- Avance de Timeline ---
 
