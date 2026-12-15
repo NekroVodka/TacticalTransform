@@ -3,6 +3,7 @@ extends Node3D
 const BattleUIControllerScript = preload("res://scripts/battle/battle_ui_controller.gd")
 const BattleInputControllerScript = preload("res://scripts/battle/battle_input_controller.gd")
 const BattleMovementControllerScript = preload("res://scripts/battle/battle_movement_controller.gd")
+const BattleTurnControllerScript = preload("res://scripts/battle/battle_turn_controller.gd")
 
 
 ## Battle scene controller (único archivo: input, picking, movimiento, UI, Timeline).
@@ -28,6 +29,7 @@ const BattleMovementControllerScript = preload("res://scripts/battle/battle_move
 var ui_controller = null
 var input_controller = null
 var movement_controller = null
+var turn_controller = null
 
 # Estado de unidades
 var units: Array[Unit] = []
@@ -53,9 +55,11 @@ func _ready() -> void:
 	input_controller.setup(self, hex_grid)
 	movement_controller = BattleMovementControllerScript.new()
 	movement_controller.setup(self, hex_grid)
+	_init_combat_system()
+	turn_controller = BattleTurnControllerScript.new()
+	turn_controller.setup(self, hex_grid, movement_controller, combat_system)
 	_connect_signals()
 	_setup_ui()
-	_init_combat_system()
 	_initialize_board_state()
 	_apply_faction_theme_to_ui()
 	_configure_ui_mouse_filters()
@@ -162,9 +166,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
-			if active_unit and not movement_controller.is_moving:
-				status_label.text = "Activacion terminada manualmente (Pass)."
-				GameState.end_activation(active_unit)
+			# Pass / End activation (turn rules delegated to turn_controller).
+			if turn_controller.try_end_activation_pass():
 				get_viewport().set_input_as_handled()
 				return
 	if movement_controller.is_moving:
@@ -219,87 +222,18 @@ func _update_hover(new_tile: HexTile) -> void:
 
 
 func _select_unit(p_unit: Unit) -> void:
-	if p_unit == null:
-		return
+	# Turn rules delegated to turn_controller (step 5.4).
+	turn_controller.handle_select_unit(p_unit)
 
-	# Click on currently active unit: refresh selection/range UI (do not re-activate).
-	if active_unit == p_unit:
-		if p_unit.is_deployed and p_unit.current_tile:
-			hex_grid.select_tile(p_unit.current_tile)
-			selection_marker.visible = true
-			selection_marker.global_position = p_unit.current_tile.global_position + Vector3(0, 0.06, 0)
-			_show_movement_range()
-		_update_unit_info(p_unit)
-		status_label.text = "Unidad activa: %s" % (p_unit.unit_data.display_name if p_unit.unit_data else "?")
-		return
-
-	# If another unit is already active, block switching.
-	if active_unit != null and active_unit != p_unit:
-		status_label.text = "Ya hay una unidad activa: %s. No es el turno de %s." % [
-			active_unit.unit_data.display_name if active_unit.unit_data else "?",
-			p_unit.unit_data.display_name if p_unit.unit_data else "?"
-		]
-		_update_unit_info(p_unit)
-		return
-
-	# Only the Timeline-selected unit may activate.
-	var next_unit := GameState.get_next_activating_unit()
-	if next_unit and p_unit != next_unit:
-		status_label.text = "No es el turno de %s. Le toca a %s (Jugador %d)." % [
-			p_unit.unit_data.display_name if p_unit.unit_data else "?",
-			next_unit.unit_data.display_name if next_unit.unit_data else "?",
-			next_unit.owner_player_id
-		]
-		_update_unit_info(p_unit)
-		return
-
-	# Reset per-activation action flags (prototype rule).
-	p_unit.has_moved = false
-	GameState.start_activation(p_unit)
-	# La se��al unit_activated se encarga de configurar active_unit, cǭmara y rango
-
-# --- Señales de GameState ---
+# --- Se��ales de GameState ---
 
 func _on_game_state_unit_activated(p_unit: Unit) -> void:
-	if p_unit == null:
-		return
-	active_unit = p_unit
-	current_player_id = p_unit.owner_player_id
-	_update_turn_ui()
-
-	# Si no está desplegada, desplegar automáticamente en su base (primera activación)
-	if not p_unit.is_deployed:
-		_deploy_unit_from_base(p_unit)
-		return
-
-	if p_unit.current_tile:
-		tactical_camera.focus_on(p_unit.current_tile.global_position, false)
-		hex_grid.select_tile(p_unit.current_tile)
-		selection_marker.visible = true
-		selection_marker.global_position = p_unit.current_tile.global_position + Vector3(0, 0.06, 0)
-		_show_movement_range()
-		_update_unit_info(p_unit)
+	# Turn setup delegated to turn_controller (step 5.4).
+	turn_controller.on_unit_activated(p_unit)
 
 func _on_game_state_activation_ended(p_unit: Unit) -> void:
-	if active_unit == p_unit:
-		_deselect_unit()
-
-	# Pick next unit; do not re-activate the same unit if another is alive.
-	var next_unit := GameState.get_next_activating_unit(p_unit)
-	if next_unit == null or next_unit == p_unit:
-		next_unit = null
-		for u in units:
-			if is_instance_valid(u) and u != p_unit and u.is_alive():
-				next_unit = u
-				break
-
-	if next_unit and is_instance_valid(next_unit):
-		next_unit.has_moved = false
-		# Start next activation directly (bypass manual-selection guard).
-		GameState.start_activation(next_unit)
-	else:
-		_update_turn_ui()
-		mode_label.text = "No hay unidad siguiente."
+	# Turn transition delegated to turn_controller (step 5.4).
+	turn_controller.on_activation_ended(p_unit)
 
 func _on_timeline_space_changed(space: int, phase: int) -> void:
 	status_label.text = "Timeline: Phase %d, espacio %d" % [phase, space]
