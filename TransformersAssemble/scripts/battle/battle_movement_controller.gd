@@ -5,7 +5,7 @@ extends RefCounted
 var scene
 var hex_grid
 var is_moving := false
-var move_path := []
+var move_path: Array[HexTile] = []
 var move_speed := 6.0
 
 ## Registro LÓGICO de tiles de movimiento (tile_id -> HexTile).
@@ -57,8 +57,10 @@ func show_movement_range(active_unit) -> void:
 	if hex_grid.selected_tile and is_instance_valid(hex_grid.selected_tile):
 		hex_grid.selected_tile.set_selected(true)
 
-func build_simple_path(start, goal, max_cost):
-	var queue = [start]
+func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
+	# Cadena tipada: todo lo que se construya aquí es Array[HexTile],
+	# así los consumidores (_build_simple_path, _start_move) no coercen en runtime.
+	var queue: Array[HexTile] = [start]
 	var came_from = {}
 	var cost_so_far = {}
 	var start_key: String = start.tile_id
@@ -94,7 +96,7 @@ func build_simple_path(start, goal, max_cost):
 	if not came_from.has(goal_key):
 		return []
 
-	var path = []
+	var path: Array[HexTile] = []
 	var cur = goal
 	while cur != null:
 		var cur_tile := cur as HexTile
