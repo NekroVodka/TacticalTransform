@@ -209,12 +209,12 @@ func end_activation(unit: Unit) -> void:
 	if unit.has_meta("tl_start"):
 		unit.remove_meta("tl_start")
 	current_timeline_space = unit.timeline_position
-	activation_ended.emit(unit)
 	add_log("Activacion terminada: %s. Timeline ahora %d (Phase %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		unit.timeline_position,
 		phase
 	])
+	activation_ended.emit(unit)
 
 
 # --- Puntos de victoria ---

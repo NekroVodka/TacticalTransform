@@ -341,7 +341,8 @@ func _on_tile_selected(tile: HexTile) -> void:
 				return
 
 	# Si hay unidad activa y el tile es de movimiento, moverla (prototipo: 1 avance por activacion)
-	if active_unit and active_unit.is_deployed and tile.current_state == HexTile.TileState.MOVEMENT:
+	# Comprueba el registro LÓGICO del movement_controller (no el estado visual, que select_tile puede sobrescribir).
+	if active_unit and active_unit.is_deployed and movement_controller.is_movement_tile(tile):
 		if active_unit.has_moved:
 			status_label.text = "%s ya se movio esta activacion. Ataca o pulsa Enter para terminar." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
 			return
@@ -354,10 +355,13 @@ func _on_tile_selected(tile: HexTile) -> void:
 		return
 
 	# Solo inspección
-	hex_grid.clear_highlights()
+	# NO clear_highlights() global: borraría el rango/ataque y causaría parpadeo.
+	# show_movement_range() ya limpia solo su propio rango (registro lógico).
 	if active_unit:
 		hex_grid.select_tile(active_unit.current_tile)
 		_show_movement_range()
+	else:
+		hex_grid.clear_highlights()
 	mode_label.text = "Mode: Inspección. Unidad activa: %s." % (active_unit.unit_data.display_name if active_unit else "Ninguna")
 	status_label.text = "Selected tile: %s" % tile.tile_id
 
@@ -425,6 +429,9 @@ func _deselect_unit() -> void:
 	active_unit = null
 	hex_grid.deselect()
 	hex_grid.clear_highlights()
+	# Limpiar también el registro LÓGICO de movimiento (evita clicks fantasma).
+	if movement_controller:
+		movement_controller.clear_movement_range()
 	selection_marker.visible = false
 	mode_label.text = "Esperando activación..."
 	status_label.text = ""
