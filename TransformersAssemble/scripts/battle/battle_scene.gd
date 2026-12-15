@@ -1,6 +1,7 @@
 extends Node3D
 
 const BattleUIControllerScript = preload("res://scripts/battle/battle_ui_controller.gd")
+const BattleInputControllerScript = preload("res://scripts/battle/battle_input_controller.gd")
 
 
 ## Battle scene controller (único archivo: input, picking, movimiento, UI, Timeline).
@@ -24,6 +25,7 @@ const BattleUIControllerScript = preload("res://scripts/battle/battle_ui_control
 @onready var reset_camera_button: Button = %ResetCameraButton
 @onready var toggle_coords_button: Button = %ToggleCoordsButton
 var ui_controller = null
+var input_controller = null
 
 # Estado de unidades
 var units: Array[Unit] = []
@@ -48,6 +50,8 @@ var attack_range: int = 1
 func _ready() -> void:
 	ui_controller = BattleUIControllerScript.new()
 	ui_controller.setup(self)
+	input_controller = BattleInputControllerScript.new()
+	input_controller.setup(self, hex_grid)
 	_connect_signals()
 	_setup_ui()
 	_init_combat_system()
@@ -101,6 +105,11 @@ func _initialize_board_state() -> void:
 	# Bases de despliegue (como ajedrez: cada jugador en su zona)
 	base_tile_p1 = hex_grid.get_tile("A01")
 	base_tile_p2 = hex_grid.get_tile("O14")
+
+	# Vista inicial de camara
+	tactical_camera.focus_on(Vector3.ZERO, true)
+	tactical_camera.set_camera_angles(deg_to_rad(-35.0), deg_to_rad(-50.0))
+	tactical_camera.set_zoom(24.0)
 
 	# Crear unidades DESPLEGADAS en sus bases
 	var data_p1 := UnitData.new()
@@ -160,32 +169,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_moving:
 		return
 	if event is InputEventMouseMotion:
-		var hover_tile := _pick_tile_from_mouse(event.position)
-		var hovered_unit := _pick_unit_from_mouse(event.position)
+		var hover_tile = input_controller.pick_tile_from_mouse(event.position)
+		var hovered_unit = input_controller.pick_unit_from_mouse(event.position)
 		if hovered_unit and hovered_unit.current_tile:
 			hover_tile = hovered_unit.current_tile
-		_update_hover(hover_tile)
+		input_controller.update_hover(hover_tile)
 		if hover_tile:
 			_show_tile_info(hover_tile, true)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			# Si hacemos clic en una unidad
-			var clicked_unit := _pick_unit_from_mouse(mb.position)
+			var clicked_unit = input_controller.pick_unit_from_mouse(mb.position)
 			if clicked_unit:
 				# Si hay unidad activa desplegada y clickeamos enemiga en rango, atacar
 				if active_unit and active_unit.is_deployed and clicked_unit.owner_player_id != active_unit.owner_player_id:
 					var dist := combat_system.hex_distance(active_unit.current_tile, clicked_unit.current_tile)
 					if dist <= attack_range:
 						combat_system.resolve_attack(active_unit, clicked_unit)
-						# Terminar activación después de atacar (cambia turno)
 						GameState.end_activation(active_unit)
 						return
 				_select_unit(clicked_unit)
 				return
 
-			# Si hacemos clic en un tile
-			var clicked_tile := _pick_tile_from_mouse(mb.position)
+			var clicked_tile = input_controller.pick_tile_from_mouse(mb.position)
 			if clicked_tile:
 				# Fallback: if unit raycast missed but tile is occupied, treat as unit click.
 				if clicked_tile.occupying_unit is Unit:
@@ -202,72 +208,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_tile_selected(clicked_tile)
 
 func _pick_unit_from_mouse(mouse_pos: Vector2) -> Unit:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return null
-	var from := cam.project_ray_origin(mouse_pos)
-	var dir := cam.project_ray_normal(mouse_pos)
-	var space_state := get_world_3d().direct_space_state
-	if space_state == null:
-		return null
-	var exclude: Array[RID] = []
-	for i in range(8):
-		var query := PhysicsRayQueryParameters3D.create(from, from + dir * 500.0)
-		query.collide_with_areas = true
-		query.collide_with_bodies = true
-		query.exclude = exclude
-		var result := space_state.intersect_ray(query)
-		if result.is_empty():
-			return null
-		var collider: Object = result.get("collider")
-		if collider is Node:
-			var node := collider as Node
-			if node is Unit:
-				return node as Unit
-			if node.get_parent() is Unit:
-				return node.get_parent() as Unit
-			var current: Node = node
-			while current:
-				if current is Unit:
-					return current as Unit
-				current = current.get_parent()
-		if collider is CollisionObject3D:
-			exclude.append((collider as CollisionObject3D).get_rid())
-		else:
-			break
-	return null
+	return input_controller.pick_unit_from_mouse(mouse_pos)
 
 func _pick_tile_from_mouse(mouse_pos: Vector2) -> HexTile:
-	# Robust tile picking: intersect mouse ray with board plane (y=0) then convert to axial.
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return null
-	var from := cam.project_ray_origin(mouse_pos)
-	var dir := cam.project_ray_normal(mouse_pos)
-	if absf(dir.y) < 0.0001:
-		return null
-	var t := (0.0 - from.y) / dir.y
-	if t < 0.0:
-		return null
-	var hit: Vector3 = from + dir * t
-	# Convert world point to grid-local point
-	var local := hex_grid.to_local(hit)
-	return hex_grid.get_tile_at_world_local(local)
+	return input_controller.pick_tile_from_mouse(mouse_pos)
 
 func _update_hover(new_tile: HexTile) -> void:
-	var prev := hex_grid.hovered_tile
-	if prev == new_tile:
-		return
-	# Clear previous hover visual
-	if prev and is_instance_valid(prev) and prev != hex_grid.selected_tile:
-		if prev.current_state == HexTile.TileState.HOVER:
-			prev.set_tile_state(prev.base_state)
-	hex_grid.hovered_tile = new_tile
-	# Apply new hover visual
-	if new_tile and is_instance_valid(new_tile) and new_tile != hex_grid.selected_tile:
-		new_tile.set_tile_state(HexTile.TileState.HOVER)
+	input_controller.update_hover(new_tile)
 
-# --- Selección de unidad ---
 
 func _select_unit(p_unit: Unit) -> void:
 	if p_unit == null:
@@ -615,9 +563,12 @@ func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 func _on_reset_camera_pressed() -> void:
+	var target := Vector3.ZERO
 	if active_unit and active_unit.current_tile:
-		tactical_camera.focus_on(active_unit.current_tile.global_position, false)
-		tactical_camera.set_zoom(24.0)
+		target = active_unit.current_tile.global_position
+	tactical_camera.focus_on(target, false)
+	tactical_camera.set_camera_angles(deg_to_rad(-35.0), deg_to_rad(-50.0))
+	tactical_camera.set_zoom(24.0)
 
 func _on_toggle_coords_pressed() -> void:
 	hex_grid.show_coordinates = not hex_grid.show_coordinates
