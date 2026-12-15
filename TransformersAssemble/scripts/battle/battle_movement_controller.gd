@@ -1,4 +1,4 @@
-﻿extends RefCounted
+extends RefCounted
 
 ## Movement/path helper for battle scene (incremental extraction).
 
@@ -15,7 +15,7 @@ func setup(p_scene: Node3D, p_hex_grid) -> void:
 func show_movement_range(active_unit) -> void:
 	# Quitar estado MOVEMENT previo de todos los tiles (solo este tipo de highlight).
 	# No usamos clear_highlights() ya que este borra todos los estados (incluyendo HOVER/SELECTED)
-	# y causa parpadeo al interactuar con el ratón.
+	# y causa parpadeo al interactuar con el rat�n.
 	for t in hex_grid.tiles.values():
 		if t.current_state == HexTile.TileState.MOVEMENT:
 			t.set_base_state(HexTile.TileState.NORMAL)
@@ -31,7 +31,7 @@ func show_movement_range(active_unit) -> void:
 			continue
 		if not t.is_passable:
 			continue
-		var path := build_simple_path(origin, t, max_range)
+		var path: Array[HexTile] = build_simple_path(origin, t, max_range)
 		if path.is_empty():
 			continue
 		tile_list.append(t)
