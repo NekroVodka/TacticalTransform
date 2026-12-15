@@ -72,13 +72,15 @@ func _build_visuals() -> void:
 	_outline_mesh.material_override = _make_outline_material(Color(0.35, 0.85, 1.0, 0.55))
 	add_child(_outline_mesh)
 
-	# Collision for mouse picking (slightly smaller than hex to avoid overlap with neighbors)
+	# Collision kept only as optional shape container; manual picking uses plane+axial.
+	# Disabled so tile Areas do not block unit raycasts.
 	_collision = CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = hex_size * 0.82
 	shape.height = 0.12
 	_collision.shape = shape
 	_collision.position = Vector3(0, 0.02, 0)
+	_collision.disabled = true
 	add_child(_collision)
 
 	# ID label (small, shown on top of tile)

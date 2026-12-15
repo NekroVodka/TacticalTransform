@@ -92,10 +92,10 @@ func hex_distance(a: HexTile, b: HexTile) -> int:
 	return maxi(dq, maxi(dr, ds))
 
 ## Verifica si hay línea de visión entre dos tiles (placeholder simplificado).
-func has_line_of_sight(attacker_tile: HexTile, target_tile: HexTile, range: int) -> bool:
+func has_line_of_sight(attacker_tile: HexTile, target_tile: HexTile, weapon_range: int) -> bool:
 	if attacker_tile == null or target_tile == null:
 		return false
-	if range <= 1:
+	if weapon_range <= 1:
 		return true  # Ataque adyacente no necesita LoS
-	# TODO: Implementar comprobación real de LoS contra terreno e unidades
+	# TODO: Implementar comprobaci��n real de LoS contra terreno e unidades
 	return true

@@ -25,6 +25,7 @@ var timeline_position: int = 0
 var is_deployed: bool = false
 var current_tile: HexTile = null
 
+var has_moved: bool = false
 # --- Configuración visual placeholder ---
 @export var placeholder_size: Vector3 = Vector3(0.7, 0.7, 0.7)
 
@@ -59,13 +60,14 @@ func place_on_tile(tile: HexTile) -> void:
 
 	current_tile = tile
 	tile.set_occupant(self)
-
 	global_position = tile.global_position + Vector3(0, 0.25, 0)
+	_update_visual()
 
-## Mueve la unidad de su tile actual a un nuevo tile (emitirá señal).
+## Mueve la unidad de su tile actual a un nuevo tile (emitirǭ se��al).
 func move_to_tile(tile: HexTile) -> void:
 	var from_tile := current_tile
 	place_on_tile(tile)
+	_update_visual()
 	unit_moved.emit(self, from_tile, tile)
 
 ## Aplica daño y emite señales. Si HP llega a 0, se derrota.
@@ -83,6 +85,9 @@ func die() -> void:
 		current_tile.set_occupant(null)
 		current_tile = null
 	is_deployed = false
+	# Keep state list clean.
+	if GameState:
+		GameState.unregister_unit(self)
 	unit_defeated.emit(self)
 
 ## Vuelve a desplegar la unidad en un tile (después de ser derrotada).

@@ -29,6 +29,19 @@ var _game_ended: bool = false
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
+func reset_for_new_battle() -> void:
+	_cleanup_invalid_units()
+	units.clear()
+	phase = 1
+	current_timeline_space = 1
+	current_player_id = 1
+	last_player_to_act = 0
+	vp_player_1 = 0
+	vp_player_2 = 0
+	game_log.clear()
+	_game_ended = false
+	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
+
 # --- Registro de unidades ---
 
 func register_unit(unit: Unit) -> void:
@@ -92,39 +105,39 @@ func _order_units_same_space(units_on_space: Array[Unit]) -> Array[Unit]:
 			result.append(second_list[i])
 	return result
 
-func get_next_activating_unit() -> Unit:
-	"""Devuelve la unidad que debe activar ahora según la pista de Timeline."""
+func get_next_activating_unit(exclude_unit: Unit = null) -> Unit:
+	"""Devuelve la unidad que debe activar ahora segun la pista de Timeline (sin mutar estado)."""
 	if _game_ended:
 		return null
 
-	# Limpiar referencias muertas antes de buscar
 	_cleanup_invalid_units()
-
 	if units.is_empty():
 		return null
 
-	var start_space := current_timeline_space
+	var space := current_timeline_space
 	var iterations := 0
 	var max_iterations := TIMELINE_SPACES_PER_PHASE * TOTAL_PHASES + 1
-
 	while iterations < max_iterations:
-		var units_here := get_units_on_space(current_timeline_space)
+		var units_here := get_units_on_space(space)
+		if exclude_unit != null and is_instance_valid(exclude_unit):
+			var filtered: Array[Unit] = []
+			for u in units_here:
+				if u != exclude_unit:
+					filtered.append(u)
+			units_here = filtered
 		if not units_here.is_empty():
 			var ordered := _order_units_same_space(units_here)
 			if ordered.size() > 0:
 				return ordered[0]
-		# Avanzar al siguiente espacio
-		current_timeline_space += 1
-		if current_timeline_space > TIMELINE_SPACES_PER_PHASE:
-			current_timeline_space = 1
-			phase += 1
-			if phase > TOTAL_PHASES:
-				phase = TOTAL_PHASES
+		space += 1
+		if space > TIMELINE_SPACES_PER_PHASE:
+			space = 1
 		iterations += 1
-		if current_timeline_space == start_space:
-			# Damos la vuelta completa y no hay unidades válidas
+		if space == current_timeline_space:
 			break
 
+	if exclude_unit != null:
+		return get_next_activating_unit(null)
 	return null
 
 # --- Avance de Timeline ---
@@ -155,9 +168,10 @@ func pay_timeline_cost(unit: Unit, cost: int) -> void:
 	if unit == null or cost <= 0:
 		return
 	unit.timeline_position += cost
-	if unit.timeline_position > TIMELINE_SPACES_PER_PHASE:
-		unit.timeline_position = ((unit.timeline_position - 1) % TIMELINE_SPACES_PER_PHASE) + 1
-		phase = 2  # simplificación: pasa a phase 2
+	while unit.timeline_position > TIMELINE_SPACES_PER_PHASE:
+		unit.timeline_position -= TIMELINE_SPACES_PER_PHASE
+	# Keep global timeline marker in sync with the acting unit (prototype rule).
+	current_timeline_space = unit.timeline_position
 	add_log("%s avanza %d en Timeline a %d (Phase %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		cost,
@@ -171,29 +185,37 @@ func start_activation(unit: Unit) -> void:
 	if _game_ended or unit == null:
 		return
 	current_player_id = unit.owner_player_id
-	last_player_to_act = unit.owner_player_id
+	current_timeline_space = unit.timeline_position
+	if unit.has_method("set_meta"):
+		unit.set_meta("tl_start", unit.timeline_position)
 	unit_activated.emit(unit)
 	add_log("Activando: %s (Jugador %d, Timeline %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		unit.owner_player_id,
 		unit.timeline_position
 	])
-
 func end_activation(unit: Unit) -> void:
 	if _game_ended or unit == null:
 		return
 	last_player_to_act = unit.owner_player_id
-	# Advance no cuesta TL, pero terminar activación avanza 1 espacio por defecto (prototipo Grupo B)
-	unit.timeline_position += 1
-	if unit.timeline_position > TIMELINE_SPACES_PER_PHASE:
-		unit.timeline_position = 1
-		phase = 2
+	# Prototype rule:
+	# - If an action already paid TL cost (attack etc.), do not add extra.
+	# - If no TL was spent (move/pass), advance by 1 as a minimal pass.
+	var start_tl := int(unit.get_meta("tl_start")) if unit.has_meta("tl_start") else -1
+	if start_tl == unit.timeline_position:
+		unit.timeline_position += 1
+		if unit.timeline_position > TIMELINE_SPACES_PER_PHASE:
+			unit.timeline_position = 1
+	if unit.has_meta("tl_start"):
+		unit.remove_meta("tl_start")
+	current_timeline_space = unit.timeline_position
 	activation_ended.emit(unit)
-	add_log("Activación terminada: %s. Timeline ahora %d (Phase %d)" % [
+	add_log("Activacion terminada: %s. Timeline ahora %d (Phase %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		unit.timeline_position,
 		phase
 	])
+
 
 # --- Puntos de victoria ---
 

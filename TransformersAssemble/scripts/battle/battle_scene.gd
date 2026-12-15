@@ -44,10 +44,10 @@ var attack_range: int = 1
 func _ready() -> void:
 	_connect_signals()
 	_setup_ui()
+	_init_combat_system()
 	_initialize_board_state()
 	_apply_faction_theme_to_ui()
 	_configure_ui_mouse_filters()
-	_init_combat_system()
 
 func _connect_signals() -> void:
 	back_button.pressed.connect(_on_back_pressed)
@@ -73,9 +73,9 @@ func _init_combat_system() -> void:
 	combat_system.unit_defeated.connect(_on_unit_defeated_from_combat)
 
 func _setup_ui() -> void:
-	controls_label.text = "LMB: Seleccionar / mover unidad activa  |  RMB drag: Orbitar  |  MMB drag: Pan  |  WASD: Pan  |  Q/E: Rotar  |  Wheel/R/F: Zoom"
-	status_label.text = ""
-	mode_label.text = "Esperando activación..."
+	controls_label.text = "LMB: select/move/attack | Enter: pass/end activation | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
+	status_label.text = "Prototipo: mueve (1 casilla/rango) y luego ataca o pulsa Enter para pasar."
+	mode_label.text = "Esperando activacion..."
 	_update_unit_info()
 
 func _initialize_board_state() -> void:
@@ -85,16 +85,7 @@ func _initialize_board_state() -> void:
 	status_label.text = "Grid: %d/%d tiles" % [int(report.get("tile_count", 0)), int(report.get("expected", 203))]
 
 	# Limpiar estado de GameState al iniciar nueva batalla
-	GameState._cleanup_invalid_units()
-	GameState.units = []
-	GameState.phase = 1
-	GameState.current_timeline_space = 1
-	GameState.current_player_id = 1
-	GameState.last_player_to_act = 0
-	GameState.vp_player_1 = 0
-	GameState.vp_player_2 = 0
-	GameState.game_log = []
-	GameState._game_ended = false
+	GameState.reset_for_new_battle()
 
 	# Limpiar unidades locales
 	units = []
@@ -134,6 +125,11 @@ func _initialize_board_state() -> void:
 	_update_turn_ui()
 	_update_unit_info()
 
+	# Auto-start first activation so the player can act immediately.
+	var first_unit := GameState.get_next_activating_unit()
+	if first_unit:
+		_select_unit(first_unit)
+
 func _spawn_unit(p_data: UnitData, p_owner: int, p_start_tile: HexTile) -> void:
 	var unit_scene: PackedScene = load("res://scenes/units/unit.tscn")
 	var unit_instance: Unit = unit_scene.instantiate() as Unit
@@ -149,6 +145,14 @@ func _spawn_unit(p_data: UnitData, p_owner: int, p_start_tile: HexTile) -> void:
 	unit_instance.unit_selected.connect(_select_unit)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+			if active_unit and not is_moving:
+				status_label.text = "Activacion terminada manualmente (Pass)."
+				GameState.end_activation(active_unit)
+				get_viewport().set_input_as_handled()
+				return
 	if is_moving:
 		return
 	if event is InputEventMouseMotion:
@@ -179,6 +183,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Si hacemos clic en un tile
 			var clicked_tile := _pick_tile_from_mouse(mb.position)
 			if clicked_tile:
+				# Fallback: if unit raycast missed but tile is occupied, treat as unit click.
+				if clicked_tile.occupying_unit is Unit:
+					var tile_unit := clicked_tile.occupying_unit as Unit
+					if active_unit and active_unit.is_deployed and tile_unit.owner_player_id != active_unit.owner_player_id:
+						var dist := combat_system.hex_distance(active_unit.current_tile, clicked_tile)
+						if dist <= attack_range:
+							combat_system.resolve_attack(active_unit, tile_unit)
+							GameState.end_activation(active_unit)
+							return
+					_select_unit(tile_unit)
+					return
 				hex_grid.select_tile(clicked_tile)
 				_on_tile_selected(clicked_tile)
 
@@ -188,25 +203,34 @@ func _pick_unit_from_mouse(mouse_pos: Vector2) -> Unit:
 		return null
 	var from := cam.project_ray_origin(mouse_pos)
 	var dir := cam.project_ray_normal(mouse_pos)
-	var space_state := get_viewport().get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 500.0)
-	query.collide_with_areas = true
-	query.collide_with_bodies = true
-	var result := space_state.intersect_ray(query)
-	if result.is_empty():
+	var space_state := get_world_3d().direct_space_state
+	if space_state == null:
 		return null
-	var collider: Object = result.get("collider")
-	if collider is Node:
-		var node := collider as Node
-		if node is Unit:
-			return node as Unit
-		if node.get_parent() is Unit:
-			return node.get_parent() as Unit
-		var current: Node = node
-		while current:
-			if current is Unit:
-				return current as Unit
-			current = current.get_parent()
+	var exclude: Array[RID] = []
+	for i in range(8):
+		var query := PhysicsRayQueryParameters3D.create(from, from + dir * 500.0)
+		query.collide_with_areas = true
+		query.collide_with_bodies = true
+		query.exclude = exclude
+		var result := space_state.intersect_ray(query)
+		if result.is_empty():
+			return null
+		var collider: Object = result.get("collider")
+		if collider is Node:
+			var node := collider as Node
+			if node is Unit:
+				return node as Unit
+			if node.get_parent() is Unit:
+				return node.get_parent() as Unit
+			var current: Node = node
+			while current:
+				if current is Unit:
+					return current as Unit
+				current = current.get_parent()
+		if collider is CollisionObject3D:
+			exclude.append((collider as CollisionObject3D).get_rid())
+		else:
+			break
 	return null
 
 func _pick_tile_from_mouse(mouse_pos: Vector2) -> HexTile:
@@ -245,7 +269,27 @@ func _select_unit(p_unit: Unit) -> void:
 	if p_unit == null:
 		return
 
-	# Solo la unidad activa según GameState puede ser seleccionada para movimiento
+	# Click on currently active unit: refresh selection/range UI (do not re-activate).
+	if active_unit == p_unit:
+		if p_unit.is_deployed and p_unit.current_tile:
+			hex_grid.select_tile(p_unit.current_tile)
+			selection_marker.visible = true
+			selection_marker.global_position = p_unit.current_tile.global_position + Vector3(0, 0.06, 0)
+			_show_movement_range()
+		_update_unit_info(p_unit)
+		status_label.text = "Unidad activa: %s" % (p_unit.unit_data.display_name if p_unit.unit_data else "?")
+		return
+
+	# If another unit is already active, block switching.
+	if active_unit != null and active_unit != p_unit:
+		status_label.text = "Ya hay una unidad activa: %s. No es el turno de %s." % [
+			active_unit.unit_data.display_name if active_unit.unit_data else "?",
+			p_unit.unit_data.display_name if p_unit.unit_data else "?"
+		]
+		_update_unit_info(p_unit)
+		return
+
+	# Only the Timeline-selected unit may activate.
 	var next_unit := GameState.get_next_activating_unit()
 	if next_unit and p_unit != next_unit:
 		status_label.text = "No es el turno de %s. Le toca a %s (Jugador %d)." % [
@@ -256,11 +300,10 @@ func _select_unit(p_unit: Unit) -> void:
 		_update_unit_info(p_unit)
 		return
 
-	# Esta es la unidad activa: notificar a GameState
-	if active_unit == p_unit:
-		return
+	# Reset per-activation action flags (prototype rule).
+	p_unit.has_moved = false
 	GameState.start_activation(p_unit)
-	# La señal unit_activated se encarga de configurar active_unit, cámara y rango
+	# La se��al unit_activated se encarga de configurar active_unit, cǭmara y rango
 
 # --- Señales de GameState ---
 
@@ -287,12 +330,23 @@ func _on_game_state_unit_activated(p_unit: Unit) -> void:
 func _on_game_state_activation_ended(p_unit: Unit) -> void:
 	if active_unit == p_unit:
 		_deselect_unit()
-	# Siguiente unidad según Timeline
-	var next_unit := GameState.get_next_activating_unit()
-	if next_unit:
-		_select_unit(next_unit)
+
+	# Pick next unit; do not re-activate the same unit if another is alive.
+	var next_unit := GameState.get_next_activating_unit(p_unit)
+	if next_unit == null or next_unit == p_unit:
+		next_unit = null
+		for u in units:
+			if is_instance_valid(u) and u != p_unit and u.is_alive():
+				next_unit = u
+				break
+
+	if next_unit and is_instance_valid(next_unit):
+		next_unit.has_moved = false
+		# Start next activation directly (bypass manual-selection guard).
+		GameState.start_activation(next_unit)
 	else:
 		_update_turn_ui()
+		mode_label.text = "No hay unidad siguiente."
 
 func _on_timeline_space_changed(space: int, phase: int) -> void:
 	status_label.text = "Timeline: Phase %d, espacio %d" % [phase, space]
@@ -333,12 +387,16 @@ func _on_tile_selected(tile: HexTile) -> void:
 				_select_unit(enemy)
 				return
 
-	# Si hay unidad activa y el tile es de movimiento, moverla
+	# Si hay unidad activa y el tile es de movimiento, moverla (prototipo: 1 avance por activacion)
 	if active_unit and active_unit.is_deployed and tile.base_state == HexTile.TileState.MOVEMENT:
+		if active_unit.has_moved:
+			status_label.text = "%s ya se movio esta activacion. Ataca o pulsa Enter para terminar." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
+			return
 		var path := _build_simple_path(active_unit.current_tile, tile, 3)
 		if path.is_empty():
-			status_label.text = "No hay camino válido a %s." % tile.tile_id
+			status_label.text = "No hay camino vǭlido a %s." % tile.tile_id
 			return
+		active_unit.has_moved = true
 		_start_move(path)
 		return
 
@@ -478,14 +536,12 @@ func _finish_move() -> void:
 	is_moving = false
 	move_path.clear()
 	if active_unit:
-		mode_label.text = "Move complete. %s en %s." % [active_unit.unit_data.display_name, active_unit.current_tile.tile_id]
-		status_label.text = "Move complete. %s en %s." % [active_unit.unit_data.display_name, active_unit.current_tile.tile_id]
+		mode_label.text = "Movimiento listo. %s puede atacar o pasar (Enter)." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
+		status_label.text = "Movimiento completado. Clic en enemigo en rango para atacar, o Enter para terminar activacion."
 		_update_unit_info(active_unit)
 		hex_grid.select_tile(active_unit.current_tile)
-		# Terminar activación: avanza 1 en Timeline
-		GameState.end_activation(active_unit)
-
-# --- Despliegue desde base ---
+		_show_movement_range()
+		# Prototype rule: Advance done; primary action (Attack) or Pass ends activation.
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
@@ -577,7 +633,7 @@ func _on_combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target
 	else:
 		status_label.text = "%s inflige %d daño a %s" % [attacker.unit_data.display_name, damage_dealt, target.unit_data.display_name]
 
-func _on_damage_applied(unit: Unit, damage: int, hp_remaining: int) -> void:
+func _on_damage_applied(unit: Unit, _damage: int, _hp_remaining: int) -> void:
 	_update_unit_info(unit)
 
 func _on_unit_defeated_from_combat(unit: Unit) -> void:
