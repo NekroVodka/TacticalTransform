@@ -121,6 +121,12 @@ custom_minimum_size = Vector2(120, 36)
 layout_mode = 2
 text = "Tile IDs: ON"
 
+[node name="DashButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=618083580]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "Dash (2 TL)"
+
 [node name="ResetCameraButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=852723857]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(130, 36)

@@ -26,6 +26,7 @@ const BattleTurnControllerScript = preload("res://scripts/battle/battle_turn_con
 @onready var back_button: Button = %BackButton
 @onready var reset_camera_button: Button = %ResetCameraButton
 @onready var toggle_coords_button: Button = %ToggleCoordsButton
+@onready var dash_button: Button = %DashButton
 var ui_controller = null
 var input_controller = null
 var movement_controller = null
@@ -44,6 +45,10 @@ var base_tile_p2: HexTile = null
 
 # Sistema de combate
 var combat_system: CombatSystem
+
+# Acción principal diferida: true si el movimiento en curso es un Dash
+# que debe terminar la activación al completarse (regla GA).
+var pending_action_end := false
 
 # Rango de ataque (placeholder hasta cartas de armas reales)
 var attack_range: int = 1
@@ -68,6 +73,7 @@ func _connect_signals() -> void:
 	back_button.pressed.connect(_on_back_pressed)
 	reset_camera_button.pressed.connect(_on_reset_camera_pressed)
 	toggle_coords_button.pressed.connect(_on_toggle_coords_pressed)
+	dash_button.pressed.connect(_on_dash_pressed)
 
 	# Señales del grid
 	hex_grid.tile_selected.connect(_on_tile_selected)
@@ -170,6 +176,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			if turn_controller.try_end_activation_pass():
 				get_viewport().set_input_as_handled()
 				return
+		elif key.keycode == KEY_SPACE:
+			# Dash: acción principal (2 TL, 2 hex).
+			if turn_controller.start_dash_mode():
+				get_viewport().set_input_as_handled()
+				return
+		elif key.keycode == KEY_ESCAPE:
+			# Cancelar modo Dash.
+			if turn_controller.cancel_dash_mode():
+				get_viewport().set_input_as_handled()
+				return
 	if movement_controller.is_moving:
 		return
 	if event is InputEventMouseMotion:
@@ -247,6 +263,11 @@ func _on_phase_changed(phase: int) -> void:
 func _on_tile_selected(tile: HexTile) -> void:
 	if movement_controller.is_moving:
 		return
+
+	# Modo Dash activo: el clic se interpreta como destino de Dash.
+	if turn_controller.dash_pending:
+		if turn_controller.try_dash(tile):
+			return
 
 	_show_tile_info(tile, false)
 
@@ -331,6 +352,11 @@ func _process(delta: float) -> void:
 
 func _finish_move() -> void:
 	movement_controller.finish_move(active_unit)
+	# Dash como acción principal: al completar el movimiento, termina la activación.
+	# (end_activation no suma +1 extra: el TL ya se pagó en try_dash.)
+	if pending_action_end and active_unit:
+		pending_action_end = false
+		GameState.end_activation(active_unit)
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
@@ -413,6 +439,10 @@ func _on_reset_camera_pressed() -> void:
 func _on_toggle_coords_pressed() -> void:
 	hex_grid.show_coordinates = not hex_grid.show_coordinates
 	ui_controller.set_toggle_coords_text(hex_grid.show_coordinates)
+
+func _on_dash_pressed() -> void:
+	# Dash como acción principal (2 TL, 2 hex). Misma ruta que la tecla Espacio.
+	turn_controller.start_dash_mode()
 
 func _apply_faction_theme_to_ui() -> void:
 	ui_controller.apply_faction_theme()

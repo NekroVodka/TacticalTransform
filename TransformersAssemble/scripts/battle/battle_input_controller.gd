@@ -72,6 +72,6 @@ func update_hover(new_tile) -> void:
 			prev.set_tile_state(prev.base_state)
 	hex_grid.hovered_tile = new_tile
 	if new_tile and is_instance_valid(new_tile) and new_tile != hex_grid.selected_tile:
-		# No poner HOVER si el tile ya tiene estado MOVEMENT (movimiento en curso).
-		if new_tile.current_state != HexTile.TileState.MOVEMENT:
+		# No poner HOVER sobre tiles de rango (MOVEMENT/DASH): el highlight manda.
+		if new_tile.current_state != HexTile.TileState.MOVEMENT and new_tile.current_state != HexTile.TileState.DASH:
 			new_tile.set_tile_state(HexTile.TileState.HOVER)

@@ -11,6 +11,8 @@ var move_speed := 6.0
 ## Registro LÓGICO de tiles de movimiento (tile_id -> HexTile).
 ## Separado del estado visual: sobrevive a HOVER/SELECTED y a select_tile().
 var movement_range_tiles := {}
+## Registro LÓGICO de tiles de Dash (tile_id -> HexTile).
+var movement_dash_tiles := {}
 
 func setup(p_scene: Node3D, p_hex_grid) -> void:
 	scene = p_scene
@@ -22,25 +24,41 @@ func is_movement_tile(tile) -> bool:
 		return false
 	return movement_range_tiles.has(tile.tile_id)
 
-## Limpia el rango de movimiento anterior: restaura solo lo que este control pintó.
-func clear_movement_range() -> void:
-	for key in movement_range_tiles:
-		var t = movement_range_tiles[key]
-		if is_instance_valid(t):
-			if t.current_state == HexTile.TileState.MOVEMENT:
-				t.set_tile_state(HexTile.TileState.NORMAL)
-			if t.base_state == HexTile.TileState.MOVEMENT:
-				t.base_state = HexTile.TileState.NORMAL
-	movement_range_tiles.clear()
+## Consulta lógica: ¿este tile es un destino de Dash válido ahora?
+func is_dash_tile(tile) -> bool:
+	if tile == null:
+		return false
+	return movement_dash_tiles.has(tile.tile_id)
 
-func show_movement_range(active_unit) -> void:
+## Limpia un registro de rango: restaura solo lo que este control pintó (quirúrgico).
+func _clear_registry(registry, state) -> void:
+	for key in registry:
+		var t = registry[key]
+		if is_instance_valid(t):
+			if t.current_state == state:
+				t.set_tile_state(HexTile.TileState.NORMAL)
+			if t.base_state == state:
+				t.base_state = HexTile.TileState.NORMAL
+	registry.clear()
+
+func clear_movement_range() -> void:
+	_clear_registry(movement_range_tiles, HexTile.TileState.MOVEMENT)
+
+func clear_dash_range() -> void:
+	_clear_registry(movement_dash_tiles, HexTile.TileState.DASH)
+
+func clear_all_ranges() -> void:
+	clear_movement_range()
+	clear_dash_range()
+
+## Pinta un rango genérico y lo registra (lógico + visual).
+func _show_range(active_unit, max_range, state, registry) -> void:
 	# Limpieza quirúrgica: solo los tiles que este control pintó antes.
 	# No usamos clear_highlights() (borra HOVER/SELECTED y causa parpadeo).
-	clear_movement_range()
+	_clear_registry(registry, state)
 	if active_unit == null or active_unit.current_tile == null:
 		return
 	var origin = active_unit.current_tile
-	var max_range := 3
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
@@ -52,10 +70,18 @@ func show_movement_range(active_unit) -> void:
 		if path.is_empty():
 			continue
 		# Registro lógico + estado visual.
-		movement_range_tiles[t.tile_id] = t
-		t.set_tile_state(HexTile.TileState.MOVEMENT)
+		registry[t.tile_id] = t
+		t.set_tile_state(state)
 	if hex_grid.selected_tile and is_instance_valid(hex_grid.selected_tile):
 		hex_grid.selected_tile.set_selected(true)
+
+func show_movement_range(active_unit) -> void:
+	# Advance opcional: hasta 3 hex, coste TL 0.
+	_show_range(active_unit, 3, HexTile.TileState.MOVEMENT, movement_range_tiles)
+
+func show_dash_range(active_unit) -> void:
+	# Dash: acción principal, 2 hex, coste TL 2.
+	_show_range(active_unit, 2, HexTile.TileState.DASH, movement_dash_tiles)
 
 func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
 	# Cadena tipada: todo lo que se construya aquí es Array[HexTile],

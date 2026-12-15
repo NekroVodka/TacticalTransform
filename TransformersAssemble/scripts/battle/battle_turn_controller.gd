@@ -14,11 +14,24 @@ var hex_grid
 var movement_controller
 var combat_system
 
+## Estado de la activación actual (regla prototipo GA).
+var dash_pending := false   # true cuando el jugador activó el modo Dash
+var has_dashed := false     # true si ya ejecutó Dash esta activación (máx. 1 acción)
+
+## Coste TL del Dash (regla GA prototipo).
+const DASH_TL_COST: int = 2
+
 func setup(p_scene, p_hex_grid, p_movement_controller, p_combat_system) -> void:
 	scene = p_scene
 	hex_grid = p_hex_grid
 	movement_controller = p_movement_controller
 	combat_system = p_combat_system
+
+## Resetea los flags por activación (llamado en cada activación).
+func reset_activation_flags() -> void:
+	dash_pending = false
+	has_dashed = false
+	scene.pending_action_end = false
 
 ## Selection guard + activation start. Replaces battle_scene._select_unit.
 func handle_select_unit(p_unit) -> void:
@@ -58,6 +71,7 @@ func handle_select_unit(p_unit) -> void:
 
 	# Reset per-activation action flags (prototype rule).
 	p_unit.has_moved = false
+	reset_activation_flags()
 	GameState.start_activation(p_unit)
 	# La senal unit_activated se encarga de configurar active_unit, camara y rango.
 
@@ -65,6 +79,7 @@ func handle_select_unit(p_unit) -> void:
 func on_unit_activated(p_unit) -> void:
 	if p_unit == null:
 		return
+	reset_activation_flags()
 	scene.active_unit = p_unit
 	scene.current_player_id = p_unit.owner_player_id
 	scene._update_turn_ui()
@@ -111,3 +126,64 @@ func try_end_activation_pass() -> bool:
 		GameState.end_activation(scene.active_unit)
 		return true
 	return false
+
+## Activa el modo Dash (tecla/botón). Muestra rango 2 en naranja.
+## Regla GA: Dash = acción principal, 2 hex, coste TL 2. Máx. 1 por activación.
+func start_dash_mode() -> bool:
+	if scene.active_unit == null:
+		return false
+	if movement_controller.is_moving:
+		return false
+	if has_dashed:
+		scene.status_label.text = "%s ya uso Dash esta activacion. Ataca o pulsa Enter para terminar." % (
+			scene.active_unit.unit_data.display_name if scene.active_unit.unit_data else "Unidad"
+		)
+		return false
+	dash_pending = true
+	# Intercambio visual: fuera Advance (verde), dentro Dash (naranja).
+	movement_controller.clear_movement_range()
+	movement_controller.show_dash_range(scene.active_unit)
+	scene.status_label.text = "Modo Dash: clic en hex naranja (2 TL, 2 hex). Enter pasa turno."
+	scene.mode_label.text = "Mode: Dash (2 TL)"
+	return true
+
+## Cancela el modo Dash y vuelve al rango de Advance.
+func cancel_dash_mode() -> bool:
+	if not dash_pending:
+		return false
+	dash_pending = false
+	movement_controller.clear_dash_range()
+	movement_controller.show_movement_range(scene.active_unit)
+	scene.status_label.text = "Dash cancelado. Mueve, ataca o pulsa Enter."
+	scene.mode_label.text = "Mode: Select Unit"
+	return true
+
+## Ejecuta Dash sobre el tile clickeado. Devuelve true si consumió el clic.
+## Paga 2 TL, mueve (reusando la animación de movement_controller) y
+## termina la activación al completarse (pending_action_end).
+func try_dash(tile) -> bool:
+	if not dash_pending or tile == null:
+		return false
+	dash_pending = false
+	if not movement_controller.is_dash_tile(tile):
+		# Clic fuera de rango Dash: cancela modo y deja seguir el flujo normal.
+		cancel_dash_mode()
+		return false
+	var unit = scene.active_unit
+	if unit == null:
+		return false
+	var path = scene._build_simple_path(unit.current_tile, tile, 2)
+	if path.is_empty():
+		scene.status_label.text = "No hay camino de Dash valido a %s." % tile.tile_id
+		cancel_dash_mode()
+		return true
+	# Pagar TL del arma/acción ANTES de mover (regla GA).
+	GameState.pay_timeline_cost(unit, DASH_TL_COST)
+	has_dashed = true
+	movement_controller.clear_all_ranges()
+	scene.pending_action_end = true
+	scene._start_move(path)
+	scene.status_label.text = "Dash: %s avanza 2 hex (2 TL)." % (
+		unit.unit_data.display_name if unit.unit_data else "Unidad"
+	)
+	return true

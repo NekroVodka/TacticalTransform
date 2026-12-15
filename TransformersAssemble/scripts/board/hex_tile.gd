@@ -24,7 +24,7 @@ var is_passable: bool = true
 var is_target: bool = false
 
 # --- Visual/state ---
-enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, ATTACK, BLOCKED, OCCUPIED, OBJECTIVE }
+enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, DASH, ATTACK, BLOCKED, OCCUPIED, OBJECTIVE }
 
 var current_state: TileState = TileState.NORMAL
 var base_state: TileState = TileState.NORMAL  # state to return to when not hovered/selected
@@ -41,6 +41,7 @@ var state_colors: Dictionary = {
 	TileState.HOVER: Color(0.30, 0.70, 1.00, 0.45),
 	TileState.SELECTED: Color(1.00, 0.85, 0.20, 0.45),
 	TileState.MOVEMENT: Color(0.20, 0.90, 0.45, 0.35),
+	TileState.DASH: Color(0.95, 0.60, 0.15, 0.45),
 	TileState.ATTACK: Color(0.95, 0.25, 0.25, 0.35),
 	TileState.BLOCKED: Color(0.40, 0.10, 0.10, 0.30),
 	TileState.OCCUPIED: Color(0.25, 0.45, 0.95, 0.30),
@@ -207,6 +208,8 @@ func _refresh_visual() -> void:
 			outline_color = Color(1.0, 0.85, 0.2, 0.95)
 		TileState.MOVEMENT:
 			outline_color = Color(0.3, 1.0, 0.5, 0.9)
+		TileState.DASH:
+			outline_color = Color(1.0, 0.65, 0.2, 0.95)
 		TileState.ATTACK:
 			outline_color = Color(1.0, 0.3, 0.3, 0.9)
 		TileState.OBJECTIVE:

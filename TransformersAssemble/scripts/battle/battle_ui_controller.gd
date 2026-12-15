@@ -28,7 +28,7 @@ func setup(scene: Node) -> void:
 	_ui_root = scene.get_node("UI")
 
 func setup_initial_ui() -> void:
-	_controls_label.text = "LMB: select/move/attack | Enter: pass/end activation | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
+	_controls_label.text = "LMB: select/move/attack | Space: Dash (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
 	_status_label.text = "Prototipo: mueve (1 casilla/rango) y luego ataca o pulsa Enter para pasar."
 	_mode_label.text = "Esperando activacion..."
 	_unit_info_label.text = "[b]Ninguna unidad activa[/b]"
