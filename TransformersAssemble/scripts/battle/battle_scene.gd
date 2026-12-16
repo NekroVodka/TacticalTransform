@@ -450,6 +450,7 @@ func _finish_move() -> void:
 func _refresh_hud() -> void:
 	ui_controller.update_timeline_hud(active_unit)
 	ui_controller.update_vp_display()
+	ui_controller.update_objectives_hud()
 	ui_controller.update_combat_log()
 	_update_actions_hud_text()
 

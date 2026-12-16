@@ -17,6 +17,7 @@ var _ui_root: Node
 var _actions_label: Label
 var _timeline_bar: HBoxContainer
 var _combat_log_label: RichTextLabel
+var _objectives_label: RichTextLabel
 var _timeline_space_boxes := []
 var _timeline_built := false
 
@@ -38,6 +39,7 @@ func setup(scene: Node) -> void:
 	_actions_label = scene.get_node("%ActionsLabel")
 	_timeline_bar = scene.get_node("%TimelineBar")
 	_combat_log_label = scene.get_node("%CombatLogLabel")
+	_objectives_label = scene.get_node("%ObjectivesLabel")
 
 func setup_initial_ui() -> void:
 	_controls_label.text = "LMB: select/move/attack | Space: Dash (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
@@ -170,6 +172,31 @@ func update_vp_display() -> void:
 	if _title_label == null:
 		return
 	_title_label.text = "TACTICAL BOARD   |   VP: %d - %d" % [GameState.vp_player_1, GameState.vp_player_2]
+
+## Panel de objetivos siempre visible: VP de ambos jugadores + estado de cada
+## objetivo (fichas de color por duenio: J1 rojo, J2 morado, neutro gris).
+func update_objectives_hud() -> void:
+	if _objectives_label == null:
+		return
+	var text := "VP:  [color=#ff6b6b]%d[/color]  -  [color=#cc66e0]%d[/color]      Objetivos:" % [
+		GameState.vp_player_1, GameState.vp_player_2
+	]
+	for tile in GameState.objective_tiles:
+		if tile == null or not is_instance_valid(tile):
+			continue
+		var chip := ""
+		var owner := ""
+		if tile.objective_owner == 1:
+			chip = "[color=#ff6b6b]●[/color]"
+			owner = "[color=#ff6b6b]J1[/color]"
+		elif tile.objective_owner == 2:
+			chip = "[color=#cc66e0]●[/color]"
+			owner = "[color=#cc66e0]J2[/color]"
+		else:
+			chip = "[color=#b8b8b8]○[/color]"
+			owner = "[color=#b8b8b8]neutro[/color]"
+		text += "   %s %s [%d VP] %s" % [chip, tile.tile_id, tile.objective_vp, owner]
+	_objectives_label.text = text
 
 ## Pantalla de victoria: mas VP al final de la Fase 2 (empate -> ultimo en actuar).
 func show_victory(winner: int, vp1: int, vp2: int) -> void:

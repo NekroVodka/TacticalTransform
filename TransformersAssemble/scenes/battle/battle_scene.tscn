@@ -207,6 +207,18 @@ text = "No unit selected."
 fit_content = true
 scroll_active = false
 
+[node name="ObjectivesPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204010]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+
+[node name="ObjectivesLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/ObjectivesPanel" unique_id=175204011]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+text = "VP y objetivos..."
+fit_content = true
+
 [node name="TimelinePanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204001]
 unique_name_in_owner = true
 layout_mode = 2

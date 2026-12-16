@@ -376,3 +376,14 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - `battle_ui_controller.gd`: contador **"VP: X - Y"** en la barra superior (refresco en cada cambio) y pantalla de victoria (`show_victory`) con ganador, marcador y boton "Volver al menu".
 
 **Pendiente del escenario (siguientes nucleos):** Garrisons (7 por jugador: 2 VP al derrotar enemigo, 2 VP al rescatar aliado por 2 TL, bloquean movimiento/LoS y provocan Engagement), Energy (2 fichas), mejoras boca abajo (9) y mazos de Tactics + mano de 3 cartas.
+
+---
+
+## Entrada 018 - 2026-12-16 | Panel de objetivos visible durante la partida
+
+**Feedback del usuario:** el resultado al acabar mola, pero debe verse tambien DURANTE la partida.
+
+**Implementado:**
+- `battle_scene.tscn`: nuevo `ObjectivesPanel` (PanelContainer + RichTextLabel) entre el area de juego y el Timeline, altura fija 30px.
+- `battle_ui_controller.gd`: `update_objectives_hud()` pinta en una linea: **VP de ambos jugadores** (rojo J1 / morado J2) + cada objetivo con su valor y duenio: fichas de color ● J1 / ● J2 / ○ neutro. Ejemplo: `VP: 5 - 3   Objetivos: ● H08 [5 VP] J1   ○ G08 [5 VP] neutro   ● I08 [8 VP] J2   ○ H09 [8 VP] neutro`.
+- `battle_scene._refresh_hud()`: refresco en cada evento (cambio de control, VP, turno, fase).
