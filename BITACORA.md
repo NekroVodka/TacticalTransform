@@ -267,3 +267,31 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 **Terreno de demo para probar:** agua G06/G07/H06/I06/I07, debris F08/F09/G09, Minovsky J06/J07/K06.
 
 **Nota:** LoS sigue siendo placeholder (`has_line_of_sight` devuelve true); `blocks_los` de IMPASSABLE aun no se consume. Queda para cuando se implemente la linea de vision real.
+
+---
+
+## Entrada 013 - 2026-12-16 | Elevacion: visuals, +1 Accuracy desde altura y LoS real
+
+**Reglas extractadas del manual** (`IdeaBase/GA_Official Core Rulebook_en_EXTRACTED.txt`):
+- **Elevacion**: el nivel mas bajo del mapa es "ground level"; cada nivel superior se numera (height 1, 2...). Subir un nivel cuesta +1 movimiento por hex (YA implementado en `_movement_step_cost`).
+- **Accuracy por elevacion**: atacar a un objetivo a MENOR elevacion da **+1 Accuracy**. Regla exacta: el modificador **suma/resta al VALOR de cada dado** (no al umbral): un 8 con +1 se convierte en 9 (critico).
+- **Linea de vision**: se traza una linea imaginaria entre los centros de los hexes. Bloqueada si pasa por: (1) terreno a mayor elevacion que AMBOS; (2) enemigos distintos del objetivo a la misma elevacion que AMBOS (aliadas no bloquean); (3) con elevaciones distintas, por terreno o enemigo a la elevacion del que esta mas alto (se ve por encima de lo bajo).
+- La elevacion NO afecta al alcance (range), solo a LoS y accuracy.
+
+**Implementado:**
+1. `hex_tile.gd` `set_terrain`: al cambiar el terreno se refresca la altura visual del hex (`set_elevation_level`). Antes la elevacion cambiaba en datos pero el hex no subia visualmente.
+2. `battle_scene.gd` `_apply_demo_terrain`: colina de demo junto al objetivo — G08/H07/H08 a nivel 1 y **cima I08 a nivel 2** (el objetivo queda en lo alto de la loma).
+3. `combat_system.gd`:
+   - `setup(hex_grid)` para poder consultar tiles por axial.
+   - `_terrain_accuracy_modifier`: +1 si el tile del atacante tiene mayor elevacion que el del objetivo.
+   - Dados: `roll := randi_range(1,10) + accuracy_mod` (modelo exacto del manual; critico 9+, fallo 1-).
+   - **LoS real**: `has_line_of_sight(attacker, target)` con las 3 reglas + `_line_tiles_between` (muestreo de la linea entre centros axiales). Reemplaza el placeholder que devolvia true siempre.
+   - Nueva senal `combat_blocked(attacker, target, reason)`; ataques sin LoS o fuera de rango ya no emiten `combat_started` ni cuestan TL. BattleScene muestra el motivo en la barra de estado.
+
+**Pendiente de validar en Godot 4.7.2:**
+1. La colina se VE elevada (hexes fisicamente mas altos) y las unidades suben encima.
+2. Subir a la colina cuesta movimiento extra (+1 por nivel).
+3. Atacar desde I08 (nivel 2) a una unidad a nivel 0: +1 Accuracy (dados +1).
+4. Atacar por encima de la loma a un objetivo al otro lado: bloqueado ("Sin linea de vision").
+5. Entre dos unidades a nivel 0 con la loma en medio: tambien bloqueado (terreno mas alto que ambos).
+6. Aliados NO bloquean la linea; enemigos a la misma elevacion, si.

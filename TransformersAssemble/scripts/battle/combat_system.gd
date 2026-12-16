@@ -8,12 +8,19 @@ signal combat_started(attacker: Unit, target: Unit)
 signal combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool)
 signal damage_applied(unit: Unit, damage: int, hp_remaining: int)
 signal unit_defeated(unit: Unit)
+signal combat_blocked(attacker: Unit, target: Unit, reason: String)
 
 # --- Configuración de armas placeholder (hasta que lleguen cartas reales) ---
 # En futuro: cargar desde unit_data.weapons
 const DEFAULT_STRENGTH: int = 4
 const DEFAULT_RANGE: int = 1
 const DEFAULT_TL_COST: int = 2
+
+# Referencia al grid (la pasa BattleScene al crear el sistema; needed for LoS).
+var hex_grid = null
+
+func setup(p_hex_grid) -> void:
+	hex_grid = p_hex_grid
 
 ## Resuelve un ataque completo siguiendo los 9 pasos oficiales de Gundam Assemble.
 ## Resuelve un ataque completo. `weapon` (WeaponData) aporta rango/fuerza/TL reales;
@@ -42,37 +49,44 @@ func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 	else:
 		ErrorLogger.log("[Combat] SIN ARMA (null): usando DEFAULT_* (rango 1, TL 2, fuerza 4)")
 
-	combat_started.emit(attacker, target)
-
 	# Paso 1-2: Validar alcance y línea de visión
 	var distance := hex_distance(attacker.current_tile, target.current_tile)
 	if distance > weapon_range:
+		ErrorLogger.log("[Combat] Fuera de rango: %d > %d." % [distance, weapon_range])
+		combat_blocked.emit(attacker, target, "Fuera de rango")
 		combat_finished.emit(attacker, target, 0, false)
 		return
+	# Línea de visión real (reglas GA: elevacion del terreno y bloqueos)
+	if not has_line_of_sight(attacker, target):
+		ErrorLogger.log("[Combat] Sin línea de visión: ataque bloqueado.")
+		combat_blocked.emit(attacker, target, "Sin línea de visión")
+		combat_finished.emit(attacker, target, 0, false)
+		return
+
+	combat_started.emit(attacker, target)
 
 	# Paso 3: Pagar coste TL (antes de resolver)
 	GameState.pay_timeline_cost(attacker, tl_cost)
 
 	# Paso 4: Respuestas [Before Attack Roll] - placeholder (expansible)
 
-	# Paso 5: Tirar dados d10 con modificadores de accuracy por terreno
+	# Paso 5: Tirar dados d10. Regla GA: cada modificador de accuracy suma/resta
+	# al VALOR de cada dado (impacto en 4+, critico en 9+, 1 fallo automatico).
 	var hits := 0
 	var critical := false
-	# Terreno: -1 accuracy atacando desde/hacia AGUA o DEBRIS (apilable);
-	# -2 MINOVSKY en ataques no adyacentes (sin apilar).
+	# Terreno y elevación: -1 AGUA/DEBRIS (apilable atacante/objetivo),
+	# -2 MINOVSKY no adyacente (sin apilar), +1 al atacar desde mayor elevacion.
 	var accuracy_mod := _terrain_accuracy_modifier(attacker.current_tile, target.current_tile, distance)
-	# Cada punto negativo de accuracy sube el umbral de impacto (4+ por defecto).
-	var hit_threshold := 4 + accuracy_mod
 	if accuracy_mod != 0:
-		ErrorLogger.log("[Combat] Terreno: accuracy %d -> impacto en %d+ (distancia %d)" % [accuracy_mod, hit_threshold, distance])
+		ErrorLogger.log("[Combat] Accuracy %+d: cada dado se modifica en %+d." % [accuracy_mod, accuracy_mod])
 	for i in range(dice_count):
-		var roll := randi_range(1, 10)
-		if roll == 1:
-			continue  # fallo automático
+		var roll := randi_range(1, 10) + accuracy_mod
+		if roll <= 1:
+			continue  # fallo automático (1, o peor con modificadores negativos)
 		elif roll >= 9:
 			critical = true
 			hits += 1
-		elif roll >= hit_threshold:
+		elif roll >= 4:
 			hits += 1
 
 	# Paso 6: Respuestas [After Attack Roll] - placeholder (expansible)
@@ -122,6 +136,9 @@ func _terrain_accuracy_modifier(attacker_tile, target_tile, distance: int) -> in
 		if in_minovsky:
 			var min_data := TerrainTypes.get_data(TerrainTypes.TerrainType.MINOVSKY)
 			mod += int(min_data.get("minovsky_accuracy_penalty", -2))
+	# Elevacion (regla GA): atacar desde mayor altura que el objetivo da +1 Accuracy.
+	if attacker_tile != null and target_tile != null and attacker_tile.elevation > target_tile.elevation:
+		mod += 1
 	return mod
 
 ## Calcula distancia hex entre dos tiles.
@@ -139,11 +156,68 @@ func hex_distance(a: HexTile, b: HexTile) -> int:
 		ds = -ds
 	return maxi(dq, maxi(dr, ds))
 
-## Verifica si hay línea de visión entre dos tiles (placeholder simplificado).
-func has_line_of_sight(attacker_tile: HexTile, target_tile: HexTile, weapon_range: int) -> bool:
-	if attacker_tile == null or target_tile == null:
+## Linea de vision REAL (reglas GA del manual: secciones Elevation + Line of Sight).
+## Se traza una linea imaginaria entre los centros de los hexes de atacante y objetivo.
+## Bloqueada si la linea pasa por:
+##   1. Terreno a mayor elevacion que AMBOS.
+##   2. Enemigos distintos del objetivo a la misma elevacion que AMBOS (las
+##      unidades/estructuras ALIADAS no bloquean).
+##   3. Con elevaciones distintas: terreno o enemigo a la elevacion del que esta
+##      mas alto (se ve por encima de lo que esta mas bajo).
+## Las estructuras enemigas (Base/Garrison) quedan para cuando existan en el mapa.
+func has_line_of_sight(attacker: Unit, target: Unit) -> bool:
+	if attacker == null or target == null:
 		return false
-	if weapon_range <= 1:
-		return true  # Ataque adyacente no necesita LoS
-	# TODO: Implementar comprobaci��n real de LoS contra terreno e unidades
+	if attacker.current_tile == null or target.current_tile == null:
+		return false
+	var tile_a := attacker.current_tile
+	var tile_b := target.current_tile
+	if tile_a == tile_b:
+		return true
+	var e_a := tile_a.elevation
+	var e_b := tile_b.elevation
+	var hi := maxi(e_a, e_b)
+	var same_elevation := e_a == e_b
+	# Elevacion a la que un bloqueante interfiere (reglas 2 y 3).
+	var blocker_elevation := e_a if same_elevation else hi
+	for tile in _line_tiles_between(tile_a, tile_b):
+		if tile == tile_a or tile == tile_b:
+			continue
+		# Regla 1: terreno mas alto que ambos
+		if tile.elevation > hi:
+			return false
+		# Regla 3 (elevaciones distintas): terreno a la altura del mas alto
+		if not same_elevation and tile.elevation == hi:
+			return false
+		# Regla 2: unidad ENEMIGA (no el objetivo) a la elevacion bloqueante
+		var occupant = tile.occupying_unit
+		if occupant is Unit and occupant != target and occupant.owner_player_id != attacker.owner_player_id:
+			if tile.elevation == blocker_elevation:
+				return false
 	return true
+
+## Muestrea la linea entre los hexes de dos tiles y devuelve los tiles intermedios que cruza.
+## Interpolacion en coordenadas axiales (aproximacion centrada, suficiente para el prototipo).
+func _line_tiles_between(a: HexTile, b: HexTile) -> Array[HexTile]:
+	var result: Array[HexTile] = []
+	if hex_grid == null:
+		return result
+	var q0 := a.axial_coordinates.x
+	var r0 := a.axial_coordinates.y
+	var q1 := b.axial_coordinates.x
+	var r1 := b.axial_coordinates.y
+	var dq := q1 - q0
+	var dr := r1 - r0
+	var samples := maxi(absi(dq), absi(dr)) * 3 + 8
+	for i in range(1, samples):
+		var t := float(i) / float(samples)
+		var q: int = int(round(q0 + dq * t))
+		var r: int = int(round(r0 + dr * t))
+		if q == q0 and r == r0:
+			continue
+		if q == q1 and r == r1:
+			continue
+		var tile = hex_grid.get_tile_by_axial(Vector2i(q, r))
+		if tile != null:
+			result.append(tile)
+	return result

@@ -248,6 +248,7 @@ func set_terrain(new_terrain: TerrainTypes.TerrainType) -> void:
 	is_passable = not bool(data.get("blocks_movement", false))
 	var elev_offset := int(data.get("elevation_offset", 0))
 	elevation = max(elevation, elev_offset)
+	set_elevation_level(elevation)  # refresca la altura visual del hex
 	_refresh_visual()
 
 func set_occupant(unit: Node) -> void:

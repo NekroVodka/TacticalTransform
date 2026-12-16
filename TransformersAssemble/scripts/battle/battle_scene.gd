@@ -151,9 +151,11 @@ func _connect_signals() -> void:
 
 func _init_combat_system() -> void:
 	combat_system = CombatSystem.new()
+	combat_system.setup(hex_grid)
 	add_child(combat_system)
 	combat_system.combat_started.connect(_on_combat_started)
 	combat_system.combat_finished.connect(_on_combat_finished)
+	combat_system.combat_blocked.connect(_on_combat_blocked)
 	combat_system.damage_applied.connect(_on_damage_applied)
 	combat_system.unit_defeated.connect(_on_unit_defeated_from_combat)
 
@@ -501,6 +503,13 @@ func _on_unit_selected_signal(p_unit: Unit) -> void:
 func _on_combat_started(attacker: Unit, target: Unit) -> void:
 	status_label.text = "%s ataca a %s" % [attacker.unit_data.display_name, target.unit_data.display_name]
 
+func _on_combat_blocked(attacker: Unit, target: Unit, reason: String) -> void:
+	status_label.text = "%s no puede atacar a %s: %s." % [
+		attacker.unit_data.display_name if attacker.unit_data else "?",
+		target.unit_data.display_name if target.unit_data else "?",
+		reason
+	]
+
 func _on_combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool) -> void:
 	ui_controller.update_combat_log()
 	ui_controller.update_timeline_hud(active_unit)
@@ -577,6 +586,18 @@ func _apply_demo_terrain() -> void:
 		var t := hex_grid.get_tile(id)
 		if t:
 			t.set_terrain(TerrainTypes.TerrainType.MINOVSKY)
+
+	# Colina elevada junto al objetivo (nivel 1) con cima en I08 (nivel 2).
+	# Permite probar: +1 Accuracy atacando desde altura, y LoS bloqueada por la loma.
+	var elevated_ids := ["G08", "H07", "H08"]
+	for id in elevated_ids:
+		var t_elev := hex_grid.get_tile(id)
+		if t_elev:
+			t_elev.set_terrain(TerrainTypes.TerrainType.ELEVATED)
+	var peak := hex_grid.get_tile("I08")
+	if peak:
+		peak.set_terrain(TerrainTypes.TerrainType.ELEVATED)
+		peak.set_elevation_level(2)
 
 	var objective := hex_grid.get_tile("I08")
 	if objective:
