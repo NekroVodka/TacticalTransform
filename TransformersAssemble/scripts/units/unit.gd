@@ -101,6 +101,47 @@ func redeploy(p_start_tile: HexTile) -> void:
 	place_on_tile(p_start_tile)
 	is_deployed = true
 
+## --- Engagement (regla GA: adyacente a enemigo A LA MISMA elevacion) ---
+
+## Distancia hex axial entre el tile de esta unidad y otro tile.
+func _hex_distance_to(tile: HexTile) -> int:
+	if current_tile == null or tile == null:
+		return 999
+	var dq := tile.axial_coordinates.x - current_tile.axial_coordinates.x
+	var dr := tile.axial_coordinates.y - current_tile.axial_coordinates.y
+	return maxi(absi(dq), absi(dr), absi(dq + dr))
+
+## Enemigos con los que esta Engaged (adyacentes y a la misma elevacion).
+func get_engaged_enemies() -> Array[Unit]:
+	var result: Array[Unit] = []
+	if current_tile == null:
+		return result
+	for u in GameState.units:
+		if not is_instance_valid(u) or u == self:
+			continue
+		if u.owner_player_id == owner_player_id:
+			continue
+		if u.current_tile == null:
+			continue
+		if u.current_tile.elevation != current_tile.elevation:
+			continue
+		if _hex_distance_to(u.current_tile) == 1:
+			result.append(u)
+	return result
+
+## true si esta Engaged con al menos un enemigo.
+func is_engaged() -> bool:
+	return not get_engaged_enemies().is_empty()
+
+## true si esta Engaged con esa unidad concreta (objetivo valido obligatorio).
+func is_engaged_with(target: Unit) -> bool:
+	if target == null:
+		return false
+	for u in get_engaged_enemies():
+		if u == target:
+			return true
+	return false
+
 ## Devuelve un resumen legible para depuración / UI.
 func get_summary() -> String:
 	var tile_id := current_tile.tile_id if current_tile else "Reserva"

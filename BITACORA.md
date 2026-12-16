@@ -312,3 +312,28 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 **Cerrado el riesgo de picking:** la colision del tile sigue desactivada y el bloque de elevacion no tiene colision: los raycasts de unidad (Area3D) ya no pueden coincidir con geometria elevada. El picking de tiles sigue siendo plano (plano y=0 + conversion axial), asi que clicar un hex elevado funciona igual.
 
 **Pendiente validar en Godot 4.7.2:** colina visible como prisma de color sobre la malla plana, unidades de pie ENCIMA del prisma (no hundidas), marcador de seleccion flotando a la altura correcta, IDs de tile legibles sobre la plataforma.
+
+---
+
+## Entrada 015 - 2026-12-16 | Reglas de movimiento y elevacion (Jumping + Engagement) + fix alineacion
+
+**Fix alineacion:** el prisma CylinderMesh no coincidia en rotacion con la malla flat-top del grid. Ahora el bloque de elevacion se construye con `_create_flat_hex_mesh(hex_size * 0.92, height)`: LA MISMA geometria y angulos que la malla del hex, asi coincidence garantizada.
+
+**Reglas extractadas del manual e implementadas:**
+
+1. **Jumping** (seccion Elevation del manual):
+   > "Units on elevated terrain jump while moving. When a unit begins a move action while on elevated terrain, their current elevation is considered their starting elevation... allows units to move across gaps in terrain or over enemies at lower elevations. When jumping, a unit may ignore enemies at lower elevations and only spends additional movement if moving to a higher elevation than their starting elevation. Units cannot jump while at ground level."
+   - `battle_movement_controller.build_simple_path(start, goal, max_cost, jumping)`: al saltar, los tiles ocupados por enemigos a MENOR elevacion se pueden atravesar (no acabar en ellos) y el coste extra (+1/nivel) se aplica solo al SUBIR por encima de la elevacion de INICIO.
+   - `_show_range` activa `jumping` cuando `origin.elevation > 0`.
+   - HUD de acciones muestra "Jump (saltar)" cuando la unidad esta en altura.
+   - Pendiente: "gaps in terrain" (huecos) no existe como tipo de tile en el prototipo; impassible sigue bloqueando. Aliadossiguen bloqueando (la regla menciona solo enemigos).
+
+2. **Engagement** (seccion Engaged del manual):
+   > "While a unit is adjacent to an enemy unit or Garrison at the same elevation, it is considered Engaged. Engaged units must target at least one of the enemies they are Engaged with when making any attack."
+   - `unit.gd`: `get_engaged_enemies()` (adyacentes + misma elevacion + enemigos), `is_engaged()`, `is_engaged_with(target)`, helper `_hex_distance_to`.
+   - `battle_scene._try_attack`: si la unidad atacante esta Engaged y el objetivo NO es uno de sus enemigos Engaged, el ataque se bloquea con mensaje ("debe atacar a X"). Sin ataque, sin coste.
+   - Tarjeta de unidad: linea naranja "ENGAGED (debe atacar en melee)".
+
+**Reglas de elevacion ya cubiertas** (entradas 012/013): +1 movimiento por nivel al subir, +1 Accuracy desde mayor elevacion, LoS con las 3 reglas de elevacion, elevacion no afecta al alcance.
+
+**Pendiente del manual para mas adelante:** colision/knockback ("2 collision damage" al ser empujado a terreno elevado) requiere reglas de desplazamiento; efectos que ignoran Engagement.

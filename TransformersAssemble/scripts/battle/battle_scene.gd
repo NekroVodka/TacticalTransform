@@ -103,6 +103,16 @@ func _try_attack(enemy: Unit) -> bool:
 	if dist > attack_range:
 		status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, attack_range]
 		return true
+	# Regla GA de Engagement: una unidad Engaged DEBE atacar a un enemigo Engaged.
+	if active_unit.is_engaged() and not active_unit.is_engaged_with(enemy):
+		var engaged_names := []
+		for e in active_unit.get_engaged_enemies():
+			engaged_names.append(e.unit_data.display_name if e.unit_data else "?")
+		status_label.text = "%s esta Engaged: debe atacar a %s." % [
+			active_unit.unit_data.display_name if active_unit.unit_data else "?",
+			", ".join(engaged_names)
+		]
+		return true
 	# Capturar referencias ANTES de resolver: las senales (muerte de unidad,
 	# fin de activacion) pueden modificar active_unit/equipped_weapon durante
 	# resolve_attack y end_activation. Accederlas despues dio error de Nil.
@@ -441,6 +451,10 @@ func _update_actions_hud_text() -> void:
 	var parts := []
 	if not active_unit.has_moved:
 		parts.append("Advance")
+	# Regla GA Jumping: desde terreno elevado la unidad salta (pasa sobre
+	# enemigos a menor elevacion; +1 movimiento solo al subir sobre el inicio).
+	if active_unit.current_tile and active_unit.current_tile.elevation > 0:
+		parts.append("Jump (saltar)")
 	if not turn_controller.has_dashed:
 		parts.append("Attack")
 		parts.append("Dash (Space)")

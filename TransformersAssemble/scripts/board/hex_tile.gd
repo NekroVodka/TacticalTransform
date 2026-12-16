@@ -293,11 +293,9 @@ func _refresh_elevation_visual() -> void:
 		return
 	_elevation_block.visible = true
 	var height := ELEVATION_STEP_HEIGHT * elevation
-	var prism := CylinderMesh.new()
-	prism.top_radius = hex_size * 0.92
-	prism.bottom_radius = hex_size * 0.92
-	prism.height = height
-	prism.radial_segments = 6  # hexagonal: misma orientacion flat-top que la malla
+	# Misma geometria Y orientacion que la malla del hex (_create_flat_hex_mesh),
+	# asi el prisma de elevacion queda perfectamente alineado con el grid.
+	var prism := _create_flat_hex_mesh(hex_size * 0.92, height)
 	_elevation_block.mesh = prism
 	_elevation_block.position = Vector3(0, height / 2.0, 0)
 	var mat := StandardMaterial3D.new()

@@ -136,6 +136,9 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 		tile_text,
 		u.current_tile.elevation if u.current_tile else 0
 	]
+	# Engagement (regla GA): adyacente a enemigo a la misma elevacion.
+	if u.is_engaged():
+		info += "\n[color=#ff9040]ENGAGED (debe atacar en melee)[/color]"
 	# Tarjeta de armas con nombres completos (sin siglas tipo R7/F5/TL3)
 	if u.unit_data != null and not u.unit_data.weapons.is_empty():
 		info += "\n[b]Armas:[/b]"

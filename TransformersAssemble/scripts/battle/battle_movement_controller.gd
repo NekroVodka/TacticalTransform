@@ -59,6 +59,10 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 	if active_unit == null or active_unit.current_tile == null:
 		return
 	var origin = active_unit.current_tile
+	# Regla GA (Jumping): una unidad que EMPIEZA a moverse en terreno elevado
+	# salta: puede pasar sobre enemigos a menor elevacion y solo paga movimiento
+	# extra al SUBIR por encima de su elevacion de inicio. En nivel 0 no se salta.
+	var jumping := origin.elevation > 0
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
@@ -66,7 +70,7 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 			continue
 		if not t.is_passable:
 			continue
-		var path = build_simple_path(origin, t, max_range)
+		var path = build_simple_path(origin, t, max_range, jumping)
 		if path.is_empty():
 			continue
 		# Registro lógico + estado visual.
@@ -83,7 +87,7 @@ func show_dash_range(active_unit) -> void:
 	# Dash: acción principal, 2 hex, coste TL 2.
 	_show_range(active_unit, 2, HexTile.TileState.DASH, movement_dash_tiles)
 
-func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
+func build_simple_path(start, goal, max_cost, jumping: bool = false) -> Array[HexTile]:
 	# Cadena tipada: todo lo que se construya aquí es Array[HexTile],
 	# así los consumidores (_build_simple_path, _start_move) no coercen en runtime.
 	var queue: Array[HexTile] = [start]
@@ -92,6 +96,8 @@ func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
 	var start_key: String = start.tile_id
 	came_from[start_key] = null
 	cost_so_far[start_key] = 0
+	# Regla GA Jumping: la elevacion de INICIO es la referencia de coste.
+	var start_elevation := start.elevation
 
 	while not queue.is_empty():
 		var best_i := 0
@@ -104,11 +110,19 @@ func build_simple_path(start, goal, max_cost) -> Array[HexTile]:
 		for next in hex_grid.get_neighbors(current):
 			if not next.is_passable:
 				continue
+			# Ocupado bloquea... salvo saltando sobre ENEMIGOS a menor elevacion.
 			if next.is_occupied and next != goal:
-				continue
+				var can_jump_over := jumping and next.elevation < start_elevation
+				if not can_jump_over:
+					continue
 			var step_cost := maxi(1, next.movement_cost)
-			if next.elevation > current.elevation:
-				step_cost += (next.elevation - current.elevation)
+			if jumping:
+				# Saltando: +1 solo por superar la elevacion de inicio.
+				if next.elevation > start_elevation:
+					step_cost += (next.elevation - start_elevation)
+			else:
+				if next.elevation > current.elevation:
+					step_cost += (next.elevation - current.elevation)
 			var new_cost := int(cost_so_far[_key(current)]) + step_cost
 			if new_cost > max_cost:
 				continue
