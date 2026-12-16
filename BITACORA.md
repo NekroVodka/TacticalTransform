@@ -115,3 +115,43 @@
 **Siguiente:** validar ataque con rango/fuerza/TL reales (Optimus: Ion Blaster rango 2 / TL 3 / 5 dados; Megatron: Fusion Cannon rango 3 / TL 4 / 8 dados) y luego escalar a spawn 3v3.
 
 ---
+
+## Entrada 007 - 2026-12-16 | Cierre de sesion: refactor completo + armas reales (rama fix/battle-integration)
+
+**Rama:** ix/battle-integration (subida a origin; GitHub ofrece PR a main)
+
+**Commits de la sesion (resumen):**
+| Commit | Hito |
+|--------|------|
+| 09ccef | 5.1 UI -> battle_ui_controller.gd |
+| c06845 | UI tile/unidad/turno -> controller |
+| d9d670f | 5.2 input/picking -> battle_input_controller.gd + fix camara |
+| 5002f45 | 5.3 movimiento -> battle_movement_controller.gd |
+| 2183406 | 5.4 turno/reglas -> battle_turn_controller.gd (Bloque 5 CERRADO) |
+| 1ea7bd6 | Fix raiz movimiento: registro logico separado del estado visual |
+| 8c8dd52 | Coherencia de tipos: cadena Array[HexTile] extremo a extremo |
+| 2fcdb58 | Paso 8.A: Dash (2 TL, 2 hex) + DashButton |
+| 4cca68a | Paso 8.D: HUD Timeline (10 espacios + fichas) + acciones + log |
+| 116458 | Paso 8.B: armas reales + 6 cartas .tres + spawn 1v1 |
+| 1b74953 | Fix `:` del setter de hex_size (ver correccion a Entrada 001) |
+| 4d8d26e / ebd6479 | Debug UI armas + fix parser (rng) |
+
+**Estado del juego (validado en Godot 4.7.2):**
+- Menu, facciones, tablero 203 hexes, camara tactica: OK
+- Activacion por Timeline, alternancia P1<->P2: OK
+- Movimiento (Advance, 1 vez/activacion, verde), Dash (naranja, 2 TL), Ataque, Pass (Enter, +1 TL): OK
+- HUD: Timeline con fichas por faccion, acciones disponibles, log de combate: OK
+- Spawn 1v1: Optimus Prime (A01) vs Megatron (O14) con stats reales de carta
+
+**Arquitectura final de batalla:**
+attle_scene.gd (orquestador) delega en attle_ui_controller.gd, attle_input_controller.gd, attle_movement_controller.gd, attle_turn_controller.gd. Combate en combat_system.gd; cartas en unit_data.gd + weapon_data.gd + esources/units/*.tres.
+
+**PENDIENTE para la proxima sesion:**
+1. Diagnostico de armas en combate (prints `[Equip]`/`[Combat]` temporales en el codigo): el arma se ve solo en Optimus y los ataques pagan 2 TL (DEFAULT) en lugar del TL del arma. Resolver y quitar prints.
+2. Escalar spawn a 3v3 (las 6 cartas ya existen: bumblebee, grimlock, starscream, soundwave listas).
+3. Habilidades (COMMAND/RESPONSE/ONGOING/CRITICAL): guardadas como texto (`critical_text`/`abilities`), sin logica: requieren estados (Slow/Disarm/Fracture), Energy y Objetivos.
+4. Terreno en movimiento/combate: datos listos en `terrain_types.gd` (agua/debris accuracy -1, minovsky -2) sin consumir; objetivo I08 marcado en demo.
+
+---
+
+**Correccion a Entrada 001:** el fix alli documentado (quitar el `:` final de `hex_size`) quedo MAL: esa declaracion tenia un bloque `set(value):` y en GDScript el `:` final es lo que habilita el setter. Sin el, el parser fallaba con `Unexpected Indent` y rompia todo lo que usa HexGrid (efecto cascada). Corregido en commit `1b74953` restaurando el `:`. REGLA: no quitar `:` final de `@export` si la linea siguiente es un bloque `set` indentado.
