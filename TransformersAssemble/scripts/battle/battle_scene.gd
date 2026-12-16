@@ -186,13 +186,25 @@ func _initialize_board_state() -> void:
 	tactical_camera.set_camera_angles(deg_to_rad(-35.0), deg_to_rad(-50.0))
 	tactical_camera.set_zoom(24.0)
 
-	# Crear unidades DESPLEGADAS en sus bases (cartas .tres de la build 1.0)
-	# Prototipo 1v1: Optimus Prime (J1, A01) vs Megatron (J2, O14).
-	var data_p1: UnitData = load("res://resources/units/optimus_prime.tres").duplicate()
-	var data_p2: UnitData = load("res://resources/units/megatron.tres").duplicate()
-
-	_spawn_unit(data_p1, 1, base_tile_p1)
-	_spawn_unit(data_p2, 2, base_tile_p2)
+	# Crear unidades DESPLEGADAS en sus zonas (cartas .tres de la build 1.0)
+	# Prototipo 3v3: escuadra Autobot (J1, columna A) vs escuadra Decepticon (J2, columna O).
+	# Formato: [ruta del .tres, tile de despliegue]
+	var squad_p1 := [
+		["res://resources/units/optimus_prime.tres", "A01"],
+		["res://resources/units/bumblebee.tres", "A02"],
+		["res://resources/units/grimlock.tres", "A03"],
+	]
+	var squad_p2 := [
+		["res://resources/units/megatron.tres", "O14"],
+		["res://resources/units/starscream.tres", "O13"],
+		["res://resources/units/soundwave.tres", "O12"],
+	]
+	for entry in squad_p1:
+		var data: UnitData = load(entry[0]).duplicate()
+		_spawn_unit(data, 1, hex_grid.get_tile(entry[1]))
+	for entry in squad_p2:
+		var data: UnitData = load(entry[0]).duplicate()
+		_spawn_unit(data, 2, hex_grid.get_tile(entry[1]))
 
 	# Enfocar cámara en el centro del tablero
 	tactical_camera.focus_on(Vector3.ZERO, true)

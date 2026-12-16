@@ -198,3 +198,32 @@ E _try_attack: Invalid access to property or key 'unit_data' on a base object of
 - `battle_ui_controller.gd` `update_unit_info`: ahora muestra la faccion y una tarjeta de armas completa: `1. Ion Blaster / Rango: 2 hex | Fuerza: 5 dados | Coste TL: 3`, con `*` marcando el arma equipada y "(sin confirmar)" para rangos no numericos.
 - `battle_scene.gd` `_update_actions_hud_text`: `(Rango 2 / Fuerza 5 dados / Coste TL 3)` en vez de `(R2/F5/TL3)`.
 - `weapon_data.gd` `get_summary()`: mismos nombres completos.
+
+---
+
+## Entrada 010 - 2026-12-16 | Spawn 3v3 con las 6 cartas de la build 1.0
+
+**Archivo:** `TransformersAssemble/scripts/battle/battle_scene.gd` (`_initialize_board_state`)
+
+**Cambio:** el spawn deja de ser 1v1 hardcodeado y pasa a escuadras data-driven:
+```gdscript
+var squad_p1 := [["res://resources/units/optimus_prime.tres", "A01"], ["...bumblebee.tres", "A02"], ["...grimlock.tres", "A03"]]
+var squad_p2 := [["...megatron.tres", "O14"], ["...starscream.tres", "O13"], ["...soundwave.tres", "O12"]]
+for entry in squad_p1: _spawn_unit(load(entry[0]).duplicate(), 1, hex_grid.get_tile(entry[1]))
+for entry in squad_p2: _spawn_unit(load(entry[0]).duplicate(), 2, hex_grid.get_tile(entry[1]))
+```
+Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs columna O (J2), filas contiguas (el tablero tiene 14 filas en A y O).
+
+**Escuadras (stats de carta):**
+| Jugador | Unidad | HP | TL ini | VP | Armas |
+|---------|--------|----|----|----|----|
+| 1 | Optimus Prime (A01) | 16 | 2 | 9 | Ion Blaster R2/F5/TL3, Energon Axe R1/F7/TL3 |
+| 1 | Bumblebee (A02) | 12 | 3 | 8 | Twin Stingers R3/F3/TL2, Energon Blaster R2/F5/TL3 |
+| 1 | Grimlock (A03) | 18 | 2 | 9 | Energon Sword R1/F7/TL2, Tail Sweep R2/F6/TL3 |
+| 2 | Megatron (O14) | 16 | 3 | 10 | Fusion Cannon R3/F8/TL4, Energon Flail R1/F7/TL3 |
+| 2 | Starscream (O13) | 12 | 3 | 9 | Null Rays R3/F4/TL3, Cluster Missiles (SP, no seleccionable) |
+| 2 | Soundwave (O12) | 14 | 1 | 9 | Sonic Cannon R2/F5/TL3, Concussion Blaster R1/F7/TL4 |
+
+**Primera activacion:** Soundwave (unica unidad en TL 1). El HUD de Timeline es data-driven (fichas por `timeline_position`): espacio 1 = 1 ficha D, espacio 2 = 2 A, espacio 3 = 1 A + 2 D.
+
+**Pendiente validar en Godot 4.7.2:** 6 unidades en tablero, HUD con las 6 fichas, alternancia P1<->P2, movimiento sin bloqueos entre unidades propias.
