@@ -109,7 +109,7 @@ func _try_attack(enemy: Unit) -> bool:
 	var attacker_unit := active_unit
 	var attacker_name := attacker_unit.unit_data.display_name if attacker_unit.unit_data else "?"
 	var enemy_name := enemy.unit_data.display_name if enemy.unit_data else "?"
-	var weapon_name := equipped_weapon.display_name if equipped_weapon else "arma por defecto"
+	var weapon_name: String = equipped_weapon.display_name if equipped_weapon else "arma por defecto"
 	combat_system.resolve_attack(attacker_unit, enemy, equipped_weapon)
 	ErrorLogger.log("%s ataca a %s con %s" % [attacker_name, enemy_name, weapon_name])
 	# Terminar activación después de atacar (cambia turno)
