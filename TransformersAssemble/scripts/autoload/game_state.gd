@@ -25,6 +25,9 @@ var vp_player_2: int = 0
 var units: Array[Unit] = []
 var game_log: Array[String] = []
 var _game_ended: bool = false
+# Unidades que ya activaron en el espacio actual del puntero (se limpia al
+# avanzar de espacio). Marca por espacio, no por unidad.
+var _units_acted_in_space: Array[Unit] = []
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -40,6 +43,7 @@ func reset_for_new_battle() -> void:
 	vp_player_2 = 0
 	game_log.clear()
 	_game_ended = false
+	_units_acted_in_space.clear()
 	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
 # --- Registro de unidades ---
@@ -106,7 +110,10 @@ func _order_units_same_space(units_on_space: Array[Unit]) -> Array[Unit]:
 	return result
 
 func get_next_activating_unit(exclude_unit: Unit = null) -> Unit:
-	"""Devuelve la unidad que debe activar ahora segun la pista de Timeline (sin mutar estado)."""
+	"""Devuelve la unidad que debe activar ahora segun la pista de Timeline.
+	Consulta PURA (no muta el puntero): barre hacia adelante desde el espacio
+	actual saltando los espacios agotados y las unidades ya activadas en el
+	espacio actual del puntero. El puntero lo mueve end_activation."""
 	if _game_ended:
 		return null
 
@@ -118,17 +125,26 @@ func get_next_activating_unit(exclude_unit: Unit = null) -> Unit:
 	var iterations := 0
 	var max_iterations := TIMELINE_SPACES_PER_PHASE * TOTAL_PHASES + 1
 	while iterations < max_iterations:
-		var units_here := get_units_on_space(space)
-		if exclude_unit != null and is_instance_valid(exclude_unit):
-			var filtered: Array[Unit] = []
-			for u in units_here:
-				if u != exclude_unit:
-					filtered.append(u)
-			units_here = filtered
-		if not units_here.is_empty():
-			var ordered := _order_units_same_space(units_here)
-			if ordered.size() > 0:
-				return ordered[0]
+		if space == current_timeline_space:
+			# En el espacio del puntero: excluir las ya activadas en el.
+			var pending := _pending_units_in_space(space, exclude_unit)
+			if not pending.is_empty():
+				var ordered := _order_units_same_space(pending)
+				if ordered.size() > 0:
+					return ordered[0]
+		else:
+			# Espacios posteriores: nadie ha activado aun en ellos.
+			var units_here := get_units_on_space(space)
+			if exclude_unit != null and is_instance_valid(exclude_unit):
+				var filtered: Array[Unit] = []
+				for u in units_here:
+					if u != exclude_unit:
+						filtered.append(u)
+				units_here = filtered
+			if not units_here.is_empty():
+				var ordered := _order_units_same_space(units_here)
+				if ordered.size() > 0:
+					return ordered[0]
 		space += 1
 		if space > TIMELINE_SPACES_PER_PHASE:
 			space = 1
@@ -136,9 +152,25 @@ func get_next_activating_unit(exclude_unit: Unit = null) -> Unit:
 		if space == current_timeline_space:
 			break
 
-	if exclude_unit != null:
-		return get_next_activating_unit(null)
 	return null
+
+## Unidades pendientes de activar en un espacio: excluye las que ya actuaron
+## en el espacio del puntero (marca por espacio) y la unidad excluida.
+func _pending_units_in_space(space: int, exclude_unit: Unit) -> Array[Unit]:
+	var result: Array[Unit] = []
+	# Limpiar referencias invalidas de las marcas (unidad derrotada/liberada).
+	var valid_acted: Array[Unit] = []
+	for a in _units_acted_in_space:
+		if is_instance_valid(a):
+			valid_acted.append(a)
+	_units_acted_in_space = valid_acted
+	for u in get_units_on_space(space):
+		if valid_acted.has(u):
+			continue
+		if exclude_unit != null and u == exclude_unit:
+			continue
+		result.append(u)
+	return result
 
 # --- Avance de Timeline ---
 
@@ -170,8 +202,7 @@ func pay_timeline_cost(unit: Unit, cost: int) -> void:
 	unit.timeline_position += cost
 	while unit.timeline_position > TIMELINE_SPACES_PER_PHASE:
 		unit.timeline_position -= TIMELINE_SPACES_PER_PHASE
-	# Keep global timeline marker in sync with the acting unit (prototype rule).
-	current_timeline_space = unit.timeline_position
+	# El puntero global NO se mueve: lo mueve end_activation al agotar el espacio.
 	add_log("%s avanza %d en Timeline a %d (Phase %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		cost,
@@ -185,7 +216,12 @@ func start_activation(unit: Unit) -> void:
 	if _game_ended or unit == null:
 		return
 	current_player_id = unit.owner_player_id
+	# El puntero global marca el espacio donde ESTA la unidad activa (nunca su
+	# posicion futura: eso era el bug que desordenaba las activaciones).
 	current_timeline_space = unit.timeline_position
+	# Marca: esta unidad ya activo en el espacio actual del puntero.
+	if not _units_acted_in_space.has(unit):
+		_units_acted_in_space.append(unit)
 	if unit.has_method("set_meta"):
 		unit.set_meta("tl_start", unit.timeline_position)
 	unit_activated.emit(unit)
@@ -208,13 +244,27 @@ func end_activation(unit: Unit) -> void:
 			unit.timeline_position = 1
 	if unit.has_meta("tl_start"):
 		unit.remove_meta("tl_start")
-	current_timeline_space = unit.timeline_position
 	add_log("Activacion terminada: %s. Timeline ahora %d (Phase %d)" % [
 		unit.unit_data.display_name if unit.unit_data else "?",
 		unit.timeline_position,
 		phase
 	])
 	activation_ended.emit(unit)
+	# El puntero solo avanza cuando el espacio actual queda agotado (regla GA).
+	_advance_pointer_past_cleared_spaces()
+
+## Avanza el puntero global mientras el espacio actual no tenga unidades
+## pendientes. Limpia las marcas de activacion al cambiar de espacio.
+func _advance_pointer_past_cleared_spaces() -> void:
+	var guard := 0
+	while guard < TIMELINE_SPACES_PER_PHASE * TOTAL_PHASES + 2:
+		if _game_ended:
+			return
+		if not _pending_units_in_space(current_timeline_space, null).is_empty():
+			return
+		_units_acted_in_space.clear()
+		advance_timeline_space()
+		guard += 1
 
 
 # --- Puntos de victoria ---

@@ -337,3 +337,24 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 **Reglas de elevacion ya cubiertas** (entradas 012/013): +1 movimiento por nivel al subir, +1 Accuracy desde mayor elevacion, LoS con las 3 reglas de elevacion, elevacion no afecta al alcance.
 
 **Pendiente del manual para mas adelante:** colision/knockback ("2 collision damage" al ser empujado a terreno elevado) requiere reglas de desplazamiento; efectos que ignoran Engagement.
+
+---
+
+## Entrada 016 - 2026-12-16 | Fix del Timeline: barrido secuencial (regla GA)
+
+**Sintoma reportado por el usuario:** "los personajes en la TL no funcionan del todo bien".
+
+**Causa raiz (auditoria de game_state.gd):** el puntero global `current_timeline_space` era ARRastrado por la unidad actuante: `pay_timeline_cost`, `start_activation` y `end_activation` lo reasignaban a la posicion (¡nueva!) de la unidad. Al buscar la siguiente activacion se empezaba a buscar desde esa posicion, saltandose espacios intermedios: una unidad podia activarse dos veces antes de que otras lo hicieran una, y el numero amarillo del HUD saltaba sin criterio.
+
+**Fix (modelo GA fiel):**
+- El puntero global BARRE los espacios en orden (1,2,3...10, fase 2...) y solo avanza cuando el espacio actual esta AGOTADO (todas sus unidades activaron).
+- `start_activation(unit)`: el puntero marca el espacio donde ESTA la unidad activa (nunca su posicion futura) + marca la unidad como "actuo en este espacio" (`_units_acted_in_space`, se limpia al cambiar de espacio).
+- `pay_timeline_cost`: ya NO toca el puntero (solo mueve la ficha de la unidad).
+- `end_activation`: ya NO reasigna el puntero; al terminar, `_advance_pointer_past_cleared_spaces()` lo hace avanzar mientras no queden pendientes (con guarda anti-bucle; si la fase pasa de 2 -> fin de partida).
+- `get_next_activating_unit`: consulta PURA (no muta nada; la usan tambien los queries de UI): barre hacia adelante saltando espacios agotados y excluyendo unidades ya activadas en el espacio del puntero.
+
+**Orden resultante (3v3 de la build 1.0, TL iniciales 1/2/2/3/3/3):**
+Soundwave(1) -> Optimus(2) -> Grimlock(2) -> Megatron(3) -> Bumblebee(3) -> Starscream(3) -> Grimlock(4) -> Soundwave(4) -> Optimus(5) -> Bumblebee(5) -> ...
+Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio, exactamente como la pista de Timeline del manual.
+
+**Nota:** se mantiene la regla prototipo de "+1 al terminar si no se pago TL" (Advance=0 TL) para que las fichas nunca se queden quietas; al pagar TL de arma/Dash no se suma extra (meta `tl_start`).
