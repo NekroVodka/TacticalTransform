@@ -171,13 +171,13 @@ func has_line_of_sight(attacker: Unit, target) -> bool:
 	if attacker.current_tile == null or target.current_tile == null:
 		return false
 	var tile_a := attacker.current_tile
-	var tile_b := target.current_tile
+	var tile_b: HexTile = target.current_tile
 	if tile_a == tile_b:
 		return true
 	var e_a := tile_a.elevation
-	var e_b := tile_b.elevation
+	var e_b: int = tile_b.elevation
 	var hi := maxi(e_a, e_b)
-	var same_elevation := e_a == e_b
+	var same_elevation: bool = e_a == e_b
 	# Elevacion a la que un bloqueante interfiere (reglas 2 y 3).
 	var blocker_elevation := e_a if same_elevation else hi
 	for tile in _line_tiles_between(tile_a, tile_b):
@@ -190,7 +190,7 @@ func has_line_of_sight(attacker: Unit, target) -> bool:
 		if not same_elevation and tile.elevation == hi:
 			return false
 		# Regla 2: bloqueante ENEMIGO (no el objetivo: Unidad o Garrison) a la elevacion bloqueante
-		var occupant = tile.occupying_unit
+		var occupant: Variant = tile.occupying_unit
 		if occupant != null and occupant != target and occupant != attacker:
 			var is_enemy_blocker := false
 			if occupant is Unit or occupant is Garrison:

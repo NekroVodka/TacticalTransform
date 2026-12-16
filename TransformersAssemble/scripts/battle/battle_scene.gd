@@ -439,7 +439,7 @@ func _on_tile_selected(tile: HexTile) -> void:
 
 	# Si hay unidad activa desplegada, interaccion primero (ataque/rescate/seleccion)
 	if active_unit and active_unit.is_deployed:
-		var occupant = tile.occupying_unit
+		var occupant: Variant = tile.occupying_unit
 		if occupant is Unit or occupant is Garrison:
 			if occupant is Garrison:
 				# Garrison: rescata si es aliado, ataca si es enemigo (consume el clic)
@@ -636,14 +636,14 @@ func _on_unit_defeated_from_combat(unit) -> void:
 		units.erase(unit)
 		GameState.unregister_unit(unit)
 		# VP por derrotar unidad enemiga (valor de su carta, regla GA 14.2)
-		var opponent := 2 if unit.owner_player_id == 1 else 1
+		var opponent: int = 2 if unit.owner_player_id == 1 else 1
 		var vp: int = unit.unit_data.vp_value if unit.unit_data else 0
 		GameState.add_vp(opponent, vp)
 		# Eliminar el nodo de la unidad muerta del tablero
 		unit.queue_free()
 	elif unit is Garrison:
 		# Garrison enemigo derrotado: 2 VP para su rival (regla GA 14.3)
-		var garrison_opponent := 2 if unit.owner_player_id == 1 else 1
+		var garrison_opponent: int = 2 if unit.owner_player_id == 1 else 1
 		GameState.add_vp(garrison_opponent, 2)
 		GameState.unregister_garrison(unit)
 		status_label.text = "%s destruido (+2 VP)" % _actor_name(unit)
