@@ -227,3 +227,15 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 **Primera activacion:** Soundwave (unica unidad en TL 1). El HUD de Timeline es data-driven (fichas por `timeline_position`): espacio 1 = 1 ficha D, espacio 2 = 2 A, espacio 3 = 1 A + 2 D.
 
 **Pendiente validar en Godot 4.7.2:** 6 unidades en tablero, HUD con las 6 fichas, alternancia P1<->P2, movimiento sin bloqueos entre unidades propias.
+
+---
+
+## Entrada 011 - 2026-12-16 | Resolucion 1920x1080 + accesibilidad de botones
+
+**Archivo:** `TransformersAssemble/project.godot`
+
+**Cambio:** viewport de 1280x720 -> **1920x1080** (horizontal, 16:9). Con `stretch/mode=canvas_items` + `aspect=expand`, la UI disenada con anchors se reescala 1.5x: la barra de botones superior (Back/Reset Camera/Tile IDs/Dash) pasa a ~180x54 px reales y el HUD deja de estar congestionado (720px -> 1080px de alto para TopBar + etiquetas + paneles laterales + Timeline + log de combate).
+
+**Motivo:** con el spawn 3v3 el tablero se ve completo de ancho, pero a 720p los botones superiores quedaban inaccesibles/apretados. La UI es full-rect con MarginContainer (16px), asi que a 1080p queda holgada sin tocar anchors.
+
+**Pendiente validar:** abrir en Godot 4.7.2 y comprobar que los 4 botones del TopBar son clicables y que ningun panel se sale de pantalla.
