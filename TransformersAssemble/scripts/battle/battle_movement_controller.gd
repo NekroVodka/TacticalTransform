@@ -62,7 +62,7 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 	# Regla GA (Jumping): una unidad que EMPIEZA a moverse en terreno elevado
 	# salta: puede pasar sobre enemigos a menor elevacion y solo paga movimiento
 	# extra al SUBIR por encima de su elevacion de inicio. En nivel 0 no se salta.
-	var jumping := origin.elevation > 0
+	var jumping: bool = origin.elevation > 0
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
@@ -97,7 +97,7 @@ func build_simple_path(start, goal, max_cost, jumping: bool = false) -> Array[He
 	came_from[start_key] = null
 	cost_so_far[start_key] = 0
 	# Regla GA Jumping: la elevacion de INICIO es la referencia de coste.
-	var start_elevation := start.elevation
+	var start_elevation: int = start.elevation
 
 	while not queue.is_empty():
 		var best_i := 0
@@ -112,7 +112,7 @@ func build_simple_path(start, goal, max_cost, jumping: bool = false) -> Array[He
 				continue
 			# Ocupado bloquea... salvo saltando sobre ENEMIGOS a menor elevacion.
 			if next.is_occupied and next != goal:
-				var can_jump_over := jumping and next.elevation < start_elevation
+				var can_jump_over: bool = jumping and next.elevation < start_elevation
 				if not can_jump_over:
 					continue
 			var step_cost := maxi(1, next.movement_cost)

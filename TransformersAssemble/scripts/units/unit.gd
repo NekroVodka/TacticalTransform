@@ -109,7 +109,7 @@ func _hex_distance_to(tile: HexTile) -> int:
 		return 999
 	var dq := tile.axial_coordinates.x - current_tile.axial_coordinates.x
 	var dr := tile.axial_coordinates.y - current_tile.axial_coordinates.y
-	return maxi(absi(dq), absi(dr), absi(dq + dr))
+	return maxi(absi(dq), maxi(absi(dr), absi(dq + dr)))
 
 ## Enemigos con los que esta Engaged (adyacentes y a la misma elevacion).
 func get_engaged_enemies() -> Array[Unit]:
