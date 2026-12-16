@@ -79,6 +79,10 @@ func take_damage(amount: int) -> void:
 	if hp <= 0:
 		die()
 
+## true si la unidad sigue en juego (HP > 0).
+func is_alive() -> bool:
+	return hp > 0
+
 ## Retira la unidad del tablero (vuelve a reserva). No destruye el nodo.
 func die() -> void:
 	if current_tile and is_instance_valid(current_tile):

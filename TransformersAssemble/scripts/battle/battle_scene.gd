@@ -63,16 +63,16 @@ func _get_attack_range() -> int:
 func _equip_default_weapon() -> void:
 	equipped_weapon = null
 	if active_unit == null or active_unit.unit_data == null:
-		print("[Equip] Sin unidad activa o sin unit_data.")
+		ErrorLogger.log("[Equip] Sin unidad activa o sin unit_data.")
 		return
 	var weapons = active_unit.unit_data.weapons
-	print("[Equip] %s: %d armas en la carta." % [active_unit.unit_data.display_name, weapons.size()])
+	ErrorLogger.log("[Equip] %s: %d armas en la carta." % [active_unit.unit_data.display_name, weapons.size()])
 	for w in weapons:
-		print("[Equip]   arma: %s (flechas_text='%s')" % [w.display_name, str(w.flechas_text)])
+		ErrorLogger.log("[Equip]   arma: %s (flechas_text='%s')" % [w.display_name, str(w.flechas_text)])
 		if w.flechas_text == "":
 			equipped_weapon = w
 			break
-	print("[Equip] Equipada: %s" % ("null" if equipped_weapon == null else equipped_weapon.display_name))
+	ErrorLogger.log("[Equip] Equipada: %s" % ("null" if equipped_weapon == null else equipped_weapon.display_name))
 
 ## Cambia el arma equipada por índice (teclas 1/2). Rechaza rangos no confirmados.
 func _select_weapon(index: int) -> void:
@@ -90,6 +90,28 @@ func _select_weapon(index: int) -> void:
 		w.display_name, w.cronometro, w.flechas, w.punio_impacto
 	]
 	_refresh_hud()
+
+## Punto ÚNICO de ataque: valida enemigo/rango, resuelve y SIEMPRE termina la activación.
+## Devuelve true si el clic queda consumido (ataque ejecutado o aviso de fuera de rango).
+func _try_attack(enemy: Unit) -> bool:
+	if active_unit == null or not active_unit.is_deployed:
+		return false
+	if enemy == null or enemy.owner_player_id == active_unit.owner_player_id:
+		return false
+	var dist := combat_system.hex_distance(active_unit.current_tile, enemy.current_tile)
+	var attack_range := _get_attack_range()
+	if dist > attack_range:
+		status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, attack_range]
+		return true
+	combat_system.resolve_attack(active_unit, enemy, equipped_weapon)
+	# Terminar activación después de atacar (cambia turno)
+	GameState.end_activation(active_unit)
+	ErrorLogger.log("%s ataca a %s con %s" % [
+		active_unit.unit_data.display_name if active_unit.unit_data else "?",
+		enemy.unit_data.display_name if enemy.unit_data else "?",
+		equipped_weapon.display_name if equipped_weapon else "arma por defecto"
+	])
+	return true
 
 func _ready() -> void:
 	ui_controller = BattleUIControllerScript.new()
@@ -236,12 +258,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var clicked_unit = input_controller.pick_unit_from_mouse(mb.position)
 			if clicked_unit:
-				# Si hay unidad activa desplegada y clickeamos enemiga en rango, atacar
+				# Enemiga en rango: atacar por el punto ÚNICO (_try_attack termina activación)
 				if active_unit and active_unit.is_deployed and clicked_unit.owner_player_id != active_unit.owner_player_id:
-					var dist := combat_system.hex_distance(active_unit.current_tile, clicked_unit.current_tile)
-					if dist <= _get_attack_range():
-						combat_system.resolve_attack(active_unit, clicked_unit, equipped_weapon)
-						GameState.end_activation(active_unit)
+					if _try_attack(clicked_unit):
 						return
 				_select_unit(clicked_unit)
 				return
@@ -252,10 +271,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if clicked_tile.occupying_unit is Unit:
 					var tile_unit := clicked_tile.occupying_unit as Unit
 					if active_unit and active_unit.is_deployed and tile_unit.owner_player_id != active_unit.owner_player_id:
-						var dist := combat_system.hex_distance(active_unit.current_tile, clicked_tile)
-						if dist <= _get_attack_range():
-							combat_system.resolve_attack(active_unit, tile_unit, equipped_weapon)
-							GameState.end_activation(active_unit)
+						if _try_attack(tile_unit):
 							return
 					_select_unit(tile_unit)
 					return
@@ -316,24 +332,15 @@ func _on_tile_selected(tile: HexTile) -> void:
 	selection_marker.global_position = tile.global_position + Vector3(0, 0.06, 0)
 
 	# Si hay unidad activa desplegada, intentar ataque primero
-	if active_unit and active_unit.is_deployed:
-		var unit_on_tile := tile.occupying_unit
-		if unit_on_tile is Unit:
-			var enemy := unit_on_tile as Unit
-			if enemy.owner_player_id != active_unit.owner_player_id:
-				# Unidad enemiga en este tile
-				var dist := combat_system.hex_distance(active_unit.current_tile, tile)
-				if dist <= _get_attack_range():
-					# Ataque válido
-					combat_system.resolve_attack(active_unit, enemy, equipped_weapon)
-					return
-				else:
-					status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, _get_attack_range()]
-					return
-			else:
-				# Unidad aliada: seleccionarla
-				_select_unit(enemy)
-				return
+	if active_unit and active_unit.is_deployed and tile.occupying_unit is Unit:
+		var enemy := tile.occupying_unit as Unit
+		if enemy.owner_player_id != active_unit.owner_player_id:
+			# Unidad enemiga: _try_attack resuelve o avisa de rango (consume el clic)
+			_try_attack(enemy)
+			return
+		# Unidad aliada: seleccionarla
+		_select_unit(enemy)
+		return
 
 	# Si hay unidad activa y el tile es de movimiento, moverla (prototipo: 1 avance por activacion)
 	# Comprueba el registro LÓGICO del movement_controller (no el estado visual, que select_tile puede sobrescribir).

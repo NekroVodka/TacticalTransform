@@ -155,3 +155,27 @@
 ---
 
 **Correccion a Entrada 001:** el fix alli documentado (quitar el `:` final de `hex_size`) quedo MAL: esa declaracion tenia un bloque `set(value):` y en GDScript el `:` final es lo que habilita el setter. Sin el, el parser fallaba con `Unexpected Indent` y rompia todo lo que usa HexGrid (efecto cascada). Corregido en commit `1b74953` restaurando el `:`. REGLA: no quitar `:` final de `@export` si la linea siguiente es un bloque `set` indentado.
+
+---
+
+## Entrada 008 - 2026-12-16 | Cierre de bugs de combate y turno (equipo clase)
+
+**Contexto:** Cierre de los pendientes de la Entrada 007 sobre armas en combate y flujo de turno. Trabajo hecho sobre `fix/battle-integration` (equipo de casa apagado; incluye sus fixes recientes `938e0c0` stabilize-turn-flow y `1ea7bd6` movimiento).
+
+**Bugs corregidos:**
+
+1. **`is_alive()` inexistente (congelaba el turno):** `battle_turn_controller.gd:110` (ruta de fallback de `on_activation_ended`) llamaba `u.is_alive()` pero `Unit` no lo definia. Cuando `get_next_activating_unit(exclude_unit=...)` devolvia null (tipico en 1v1), el fallback petaba y el turno no avanzaba: la segunda unidad jamas se activaba y por tanto nunca equipaba arma (sintoma "el arma solo se ve en Optimus").
+   - **Fix:** anadido `func is_alive() -> bool: return hp > 0` en `unit.gd`.
+
+2. **Ataque duplicado en 4 flujos:** la logica de ataque estaba copiada en `_unhandled_input` (clic en unidad), `_unhandled_input` (fallback tile ocupado) y `_on_tile_selected`. El de `_on_tile_selected` NO llamaba `GameState.end_activation()` -> el turno no cambiaba por esa ruta.
+   - **Fix:** unificado en un unico punto `_try_attack(enemy) -> bool` en `battle_scene.gd` (valida enemigo/rango, resuelve con el arma equipada, termina activacion y registra en log). Los 3 flujos ahora delegan en el.
+
+3. **Prints de diagnostico en produccion:** `[Equip]`/`[Combat]` en consola.
+   - **Fix:** sustituidos por `ErrorLogger.log(...)` (autoload ya existente). Ahora el diagnostico de armas queda en `user://logs/debug_*.log` sin ensuciar la consola. Los prints restantes (`[HexGrid]`, `[GameState]`, `[BattleScene]`) son de arranque/estado, no de armas.
+
+**Pendiente de validar en Godot 4.7.2:**
+- Turno alternando P1 <-> P2 tras cada ataque/movimiento/Pass.
+- Optimus paga TL 3 (Ion Blaster) y Megatron TL 4 (Fusion Cannon); el arma se muestra en ambos.
+- Revisar `user://logs/` para confirmar `[Equip]`/`[Combat]` correctos por unidad.
+
+**Sigue pendiente (Entrada 007):** spawn 3v3, habilidades (COMMAND/RESPONSE/CRITICAL) y terreno en combate.
