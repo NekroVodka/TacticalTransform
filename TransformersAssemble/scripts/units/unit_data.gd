@@ -16,8 +16,9 @@ class_name UnitData
 @export var vp_value: int = 5
 @export var timeline_start: int = 2
 
-## Armas y habilidades se añadirán en fases posteriores (Grupo C y D).
-@export var weapons: Array[String] = []  # IDs o nombres de armas placeholder
+## Armas (WeaponData): los tres valores icónicos vienen de la carta.
+## Habilidades (COMMAND/RESPONSE/ONGOING): textos pendientes de implementación.
+@export var weapons: Array[WeaponData] = []
 @export var abilities: Array[String] = []
 
 func _init(p_unit_id: String = "", p_display_name: String = "Unidad",

@@ -78,15 +78,17 @@
 
 ---
 
-## Entrada 004 — En progreso | Integrar UnitData.weapon_stats en CombatSystem
+## Entrada 004 — ✅ Completado | Armas reales desde las cartas (WeaponData)
 
 **Archivos:**
-- `TransformersAssemble/scripts/units/unit_data.gd` (añadir campos de arma)
-- `TransformersAssemble/scripts/battle/combat_system.gd` (leer de unit_data en lugar de constantes)
+- `TransformersAssemble/scripts/units/weapon_data.gd` (nuevo Resource)
+- `TransformersAssemble/scripts/units/unit_data.gd` (`weapons: Array[WeaponData]`)
+- `TransformersAssemble/scripts/battle/combat_system.gd` (`resolve_attack(attacker, target, weapon)`)
+- `TransformersAssemble/scripts/battle/battle_scene.gd` (arma equipada, teclas 1/2, spawn desde .tres)
 
-**Acción:** Añadir `@export` para weapon_strength, weapon_range, weapon_tl_cost a UnitData. Modificar CombatSystem.resolve_attack para usar attacker.unit_data en lugar de constantes.
+**Acción:** `CombatSystem` ya no usa constantes fijas para atacar. Cada arma aporta rango/fuerza/TL desde la carta mediante `WeaponData`. Mapeo confirmado por el usuario: `[FLECHAS]`=rango en hex, `[PUÑO/IMPACTO]`=fuerza (dados), `[CRONÓMETRO]`=coste TL. Los `DEFAULT_*` quedan como fallback retrocompatible.
 
-**Estado:** ⏳ En progreso
+**Estado:** ✅ Completado (código). Pendiente validación en Godot 4.7.2.
 
 ---
 
@@ -96,5 +98,20 @@
 **Acción:** Sustituir la cápsula roja placeholder por una escena de unidad real con stats (HP, VP, TL inicial, Traits, armas). Squad de 3 unidades por jugador, despliegue desde Base o Carrier.
 
 **Estado:** ⏳ Pendiente
+
+---
+
+## Entrada 006 — 2026-12-16 | Cartas build 1.0 (6 Transformers) + spawn 1v1
+
+**Archivos:**
+- `TransformersAssemble/resources/units/*.tres` (nuevos: optimus_prime, bumblebee, grimlock, megatron, starscream, soundwave)
+- `TransformersAssemble/scripts/units/weapon_data.gd` (nuevo Resource con los 3 valores icónicos conservados tal cual)
+- `TransformersAssemble/scripts/battle/battle_scene.gd` (spawn desde tarjetas; armas 1/2; arma mostrada en HUD)
+
+**Acción:** Creadas las 6 tarjetas Transformers (3 Autobots + 3 Decepticons) como recursos `.tres` con datos **exactos** del compendio (`IdeaBase/RefUnitCards/1.0/`): HP/VP/TL y 2 armas por carta con `[CRONÓMETRO]/[FLECHAS]/[PUÑO]`. Valores no numéricos (p.ej. `SP` en Cluster Missiles) se conservan como texto y el arma queda **no seleccionable** hasta confirmar su mecánica (sin inventar reglas). Spawn actual: **Optimus Prime (A01) vs Megatron (O14)** 1v1; escalado a 3v3 cuando se valide.
+
+**Estado:** ✅ Código completo. Pendiente validación en Godot 4.7.2.
+
+**Siguiente:** validar ataque con rango/fuerza/TL reales (Optimus: Ion Blaster rango 2 / TL 3 / 5 dados; Megatron: Fusion Cannon rango 3 / TL 4 / 8 dados) y luego escalar a spawn 3v3.
 
 ---

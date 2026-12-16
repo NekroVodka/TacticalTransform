@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_unitdata"]
+[ext_resource type="Script" path="res://scripts/units/weapon_data.gd" id="2_weapondata"]
+
+[sub_resource type="Resource" id="WeaponData_fusion_cannon"]
+script = ExtResource("2_weapondata")
+cronometro = 4
+display_name = "Fusion Cannon"
+flechas = 3
+flechas_text = ""
+punio_impacto = 8
+weapon_id = "fusion_cannon"
+critical_text = "CRITICAL: Damage +2."
+
+[sub_resource type="Resource" id="WeaponData_energon_flail"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Energon Flail"
+flechas = 1
+flechas_text = ""
+punio_impacto = 7
+weapon_id = "energon_flail"
+critical_text = "CRITICAL: [Disarm] the target."
+
+[resource]
+script = ExtResource("1_unitdata")
+abilities = Array[String]([])
+display_name = "Megatron"
+faction = 1
+hp_max = 16
+signature_tag = "Tyrant of Cybertron"
+timeline_start = 3
+traits = Array[String]([])
+unit_id = "MEGATRON"
+vp_value = 10
+weapons = [SubResource("WeaponData_fusion_cannon"), SubResource("WeaponData_energon_flail")]

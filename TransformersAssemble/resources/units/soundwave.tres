@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_unitdata"]
+[ext_resource type="Script" path="res://scripts/units/weapon_data.gd" id="2_weapondata"]
+
+[sub_resource type="Resource" id="WeaponData_sonic_cannon"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Sonic Cannon"
+flechas = 2
+flechas_text = ""
+punio_impacto = 5
+weapon_id = "sonic_cannon"
+critical_text = "CRITICAL-AFTER ATTACK ROLL: Deactivate 1 [Shield] Upgrade on the target."
+
+[sub_resource type="Resource" id="WeaponData_concussion_blaster"]
+script = ExtResource("2_weapondata")
+cronometro = 4
+display_name = "Concussion Blaster"
+flechas = 1
+flechas_text = ""
+punio_impacto = 7
+weapon_id = "concussion_blaster"
+critical_text = "CRITICAL: Damage +1."
+
+[resource]
+script = ExtResource("1_unitdata")
+abilities = Array[String]([])
+display_name = "Soundwave"
+faction = 1
+hp_max = 14
+signature_tag = "Superior Intelligence"
+timeline_start = 1
+traits = Array[String]([])
+unit_id = "SOUNDWAVE"
+vp_value = 9
+weapons = [SubResource("WeaponData_sonic_cannon"), SubResource("WeaponData_concussion_blaster")]

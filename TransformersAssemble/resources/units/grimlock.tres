@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_unitdata"]
+[ext_resource type="Script" path="res://scripts/units/weapon_data.gd" id="2_weapondata"]
+
+[sub_resource type="Resource" id="WeaponData_energon_sword"]
+script = ExtResource("2_weapondata")
+cronometro = 2
+display_name = "Energon Sword"
+flechas = 1
+flechas_text = ""
+punio_impacto = 7
+weapon_id = "energon_sword"
+critical_text = "CRITICAL: Damage +2."
+
+[sub_resource type="Resource" id="WeaponData_tail_sweep"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Tail Sweep"
+flechas = 2
+flechas_text = ""
+punio_impacto = 6
+weapon_id = "tail_sweep"
+critical_text = "BEFORE ATTACK ROLL: Push 1 the target."
+
+[resource]
+script = ExtResource("1_unitdata")
+abilities = Array[String]([])
+display_name = "Grimlock"
+faction = 0
+hp_max = 18
+signature_tag = "King of the Dinobots"
+timeline_start = 2
+traits = Array[String]([])
+unit_id = "GRIMLOCK"
+vp_value = 9
+weapons = [SubResource("WeaponData_energon_sword"), SubResource("WeaponData_tail_sweep")]

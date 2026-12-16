@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_unitdata"]
+[ext_resource type="Script" path="res://scripts/units/weapon_data.gd" id="2_weapondata"]
+
+[sub_resource type="Resource" id="WeaponData_ion_blaster"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Ion Blaster"
+flechas = 2
+flechas_text = ""
+punio_impacto = 5
+weapon_id = "ion_blaster"
+critical_text = "CRITICAL-AFTER ATTACK ROLL: Deactivate 1 [Shield] Upgrade on the target."
+
+[sub_resource type="Resource" id="WeaponData_energon_axe"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Energon Axe"
+flechas = 1
+flechas_text = ""
+punio_impacto = 7
+weapon_id = "energon_axe"
+critical_text = "CRITICAL: Damage +2."
+
+[resource]
+script = ExtResource("1_unitdata")
+abilities = Array[String]([])
+display_name = "Optimus Prime"
+faction = 0
+hp_max = 16
+signature_tag = "Prime Leader"
+timeline_start = 2
+traits = Array[String]([])
+unit_id = "OPTIMUS_PRIME"
+vp_value = 9
+weapons = [SubResource("WeaponData_ion_blaster"), SubResource("WeaponData_energon_axe")]

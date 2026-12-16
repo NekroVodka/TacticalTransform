@@ -16,7 +16,9 @@ const DEFAULT_RANGE: int = 1
 const DEFAULT_TL_COST: int = 2
 
 ## Resuelve un ataque completo siguiendo los 9 pasos oficiales de Gundam Assemble.
-func resolve_attack(attacker: Unit, target: Unit) -> void:
+## Resuelve un ataque completo. `weapon` (WeaponData) aporta rango/fuerza/TL reales;
+## si es null se usan los DEFAULT_* (retrocompatible).
+func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 	if attacker == null or target == null:
 		return
 	if not is_instance_valid(attacker) or not is_instance_valid(target):
@@ -24,24 +26,37 @@ func resolve_attack(attacker: Unit, target: Unit) -> void:
 	if attacker.current_tile == null or target.current_tile == null:
 		return
 
+	# Valores por defecto (fallback retrocompatible).
+	var weapon_range := DEFAULT_RANGE
+	var tl_cost := DEFAULT_TL_COST
+	var dice_count := DEFAULT_STRENGTH
+	if weapon != null:
+		# Armas con valor no numérico (p.ej. "SP") aún no tienen mecánica confirmada.
+		if weapon.flechas_text != "":
+			combat_finished.emit(attacker, target, 0, false)
+			return
+		weapon_range = weapon.flechas
+		tl_cost = weapon.cronometro
+		dice_count = weapon.punio_impacto
+		if dice_count <= 0:
+			dice_count = 1
+
 	combat_started.emit(attacker, target)
 
 	# Paso 1-2: Validar alcance y línea de visión
 	var distance := hex_distance(attacker.current_tile, target.current_tile)
-	var weapon_range := DEFAULT_RANGE
 	if distance > weapon_range:
 		combat_finished.emit(attacker, target, 0, false)
 		return
 
 	# Paso 3: Pagar coste TL (antes de resolver)
-	GameState.pay_timeline_cost(attacker, DEFAULT_TL_COST)
+	GameState.pay_timeline_cost(attacker, tl_cost)
 
 	# Paso 4: Respuestas [Before Attack Roll] - placeholder (expansible)
 
 	# Paso 5: Tirar dados d10
 	var hits := 0
 	var critical := false
-	var dice_count := DEFAULT_STRENGTH
 	for i in range(dice_count):
 		var roll := randi_range(1, 10)
 		if roll == 1:

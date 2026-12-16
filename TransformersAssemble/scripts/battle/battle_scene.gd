@@ -50,8 +50,41 @@ var combat_system: CombatSystem
 # que debe terminar la activación al completarse (regla GA).
 var pending_action_end := false
 
-# Rango de ataque (placeholder hasta cartas de armas reales)
-var attack_range: int = 1
+# Arma equipada de la unidad activa (null = sin arma seleccionable)
+var equipped_weapon = null
+
+## Rango de ataque real: sale del arma equipada (fallback 1).
+func _get_attack_range() -> int:
+	if equipped_weapon != null and equipped_weapon.flechas_text == "":
+		return equipped_weapon.flechas
+	return 1
+
+## Equipa la primera arma con rango confirmado (sin "SP") de la unidad activa.
+func _equip_default_weapon() -> void:
+	equipped_weapon = null
+	if active_unit == null or active_unit.unit_data == null:
+		return
+	for w in active_unit.unit_data.weapons:
+		if w.flechas_text == "":
+			equipped_weapon = w
+			break
+
+## Cambia el arma equipada por índice (teclas 1/2). Rechaza rangos no confirmados.
+func _select_weapon(index: int) -> void:
+	if active_unit == null or active_unit.unit_data == null:
+		return
+	var weapons = active_unit.unit_data.weapons
+	if index < 0 or index >= weapons.size():
+		return
+	var w = weapons[index]
+	if w.flechas_text != "":
+		status_label.text = "%s: rango no confirmado (%s). Arma no seleccionable." % [w.display_name, w.flechas_text]
+		return
+	equipped_weapon = w
+	status_label.text = "Arma equipada: %s [TL %d / Rango %d / Fuerza %d]" % [
+		w.display_name, w.cronometro, w.flechas, w.punio_impacto
+	]
+	_refresh_hud()
 
 func _ready() -> void:
 	ui_controller = BattleUIControllerScript.new()
@@ -122,22 +155,10 @@ func _initialize_board_state() -> void:
 	tactical_camera.set_camera_angles(deg_to_rad(-35.0), deg_to_rad(-50.0))
 	tactical_camera.set_zoom(24.0)
 
-	# Crear unidades DESPLEGADAS en sus bases
-	var data_p1 := UnitData.new()
-	data_p1.unit_id = "P1_SCOUT_01"
-	data_p1.display_name = "Autobot Scout"
-	data_p1.faction = 0  # Autobots
-	data_p1.hp_max = 10
-	data_p1.vp_value = 5
-	data_p1.timeline_start = 1
-
-	var data_p2 := UnitData.new()
-	data_p2.unit_id = "P2_SCOUT_01"
-	data_p2.display_name = "Decepticon Scout"
-	data_p2.faction = 1  # Decepticons
-	data_p2.hp_max = 10
-	data_p2.vp_value = 5
-	data_p2.timeline_start = 1
+	# Crear unidades DESPLEGADAS en sus bases (cartas .tres de la build 1.0)
+	# Prototipo 1v1: Optimus Prime (J1, A01) vs Megatron (J2, O14).
+	var data_p1: UnitData = load("res://resources/units/optimus_prime.tres").duplicate()
+	var data_p2: UnitData = load("res://resources/units/megatron.tres").duplicate()
 
 	_spawn_unit(data_p1, 1, base_tile_p1)
 	_spawn_unit(data_p2, 2, base_tile_p2)
@@ -189,6 +210,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_update_actions_hud_text()
 				get_viewport().set_input_as_handled()
 				return
+		elif key.keycode == KEY_1 or key.keycode == KEY_2:
+			# Cambiar arma equipada (índice 0/1 de la carta).
+			if not movement_controller.is_moving:
+				_select_weapon(key.keycode - KEY_1)
+				get_viewport().set_input_as_handled()
+				return
 	if movement_controller.is_moving:
 		return
 	if event is InputEventMouseMotion:
@@ -207,8 +234,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Si hay unidad activa desplegada y clickeamos enemiga en rango, atacar
 				if active_unit and active_unit.is_deployed and clicked_unit.owner_player_id != active_unit.owner_player_id:
 					var dist := combat_system.hex_distance(active_unit.current_tile, clicked_unit.current_tile)
-					if dist <= attack_range:
-						combat_system.resolve_attack(active_unit, clicked_unit)
+					if dist <= _get_attack_range():
+						combat_system.resolve_attack(active_unit, clicked_unit, equipped_weapon)
 						GameState.end_activation(active_unit)
 						return
 				_select_unit(clicked_unit)
@@ -221,8 +248,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					var tile_unit := clicked_tile.occupying_unit as Unit
 					if active_unit and active_unit.is_deployed and tile_unit.owner_player_id != active_unit.owner_player_id:
 						var dist := combat_system.hex_distance(active_unit.current_tile, clicked_tile)
-						if dist <= attack_range:
-							combat_system.resolve_attack(active_unit, tile_unit)
+						if dist <= _get_attack_range():
+							combat_system.resolve_attack(active_unit, tile_unit, equipped_weapon)
 							GameState.end_activation(active_unit)
 							return
 					_select_unit(tile_unit)
@@ -249,11 +276,13 @@ func _select_unit(p_unit: Unit) -> void:
 func _on_game_state_unit_activated(p_unit: Unit) -> void:
 	# Turn setup delegated to turn_controller (step 5.4).
 	turn_controller.on_unit_activated(p_unit)
+	_equip_default_weapon()
 	_refresh_hud()
 
 func _on_game_state_activation_ended(p_unit: Unit) -> void:
 	# Turn transition delegated to turn_controller (step 5.4).
 	turn_controller.on_activation_ended(p_unit)
+	equipped_weapon = null
 	_refresh_hud()
 
 func _on_timeline_space_changed(space: int, phase: int) -> void:
@@ -289,12 +318,12 @@ func _on_tile_selected(tile: HexTile) -> void:
 			if enemy.owner_player_id != active_unit.owner_player_id:
 				# Unidad enemiga en este tile
 				var dist := combat_system.hex_distance(active_unit.current_tile, tile)
-				if dist <= attack_range:
+				if dist <= _get_attack_range():
 					# Ataque válido
-					combat_system.resolve_attack(active_unit, enemy)
+					combat_system.resolve_attack(active_unit, enemy, equipped_weapon)
 					return
 				else:
-					status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, attack_range]
+					status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, _get_attack_range()]
 					return
 			else:
 				# Unidad aliada: seleccionarla
@@ -342,7 +371,7 @@ func _show_movement_range() -> void:
 	for u in units:
 		if u.is_deployed and u.owner_player_id != active_unit.owner_player_id and u.current_tile:
 			var dist := combat_system.hex_distance(active_unit.current_tile, u.current_tile)
-			if dist <= attack_range:
+			if dist <= _get_attack_range():
 				attack_tiles.append(u.current_tile)
 	hex_grid.highlight_tiles(attack_tiles, HexTile.TileState.ATTACK)
 	hex_grid.select_tile(active_unit.current_tile)
@@ -386,7 +415,15 @@ func _update_actions_hud_text() -> void:
 		parts.append("Attack")
 		parts.append("Dash (Space)")
 	parts.append("Pass (Enter)")
-	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts))
+	var weapon_line := "Arma: -"
+	if equipped_weapon != null:
+		weapon_line = "Arma: %s (Rango %d, Fuerza %d, TL %d) [1/2]" % [
+			equipped_weapon.display_name,
+			equipped_weapon.flechas,
+			equipped_weapon.punio_impacto,
+			equipped_weapon.cronometro
+		]
+	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts) + " | " + weapon_line)
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2

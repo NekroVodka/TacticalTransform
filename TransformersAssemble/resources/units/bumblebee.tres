@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_unitdata"]
+[ext_resource type="Script" path="res://scripts/units/weapon_data.gd" id="2_weapondata"]
+
+[sub_resource type="Resource" id="WeaponData_twin_stingers"]
+script = ExtResource("2_weapondata")
+cronometro = 2
+display_name = "Twin Stingers"
+flechas = 3
+flechas_text = ""
+punio_impacto = 3
+weapon_id = "twin_stingers"
+critical_text = "CRITICAL: [Slow] the target."
+
+[sub_resource type="Resource" id="WeaponData_energon_blaster"]
+script = ExtResource("2_weapondata")
+cronometro = 3
+display_name = "Energon Blaster"
+flechas = 2
+flechas_text = ""
+punio_impacto = 5
+weapon_id = "energon_blaster"
+critical_text = "CRITICAL: Damage +1."
+
+[resource]
+script = ExtResource("1_unitdata")
+abilities = Array[String]([])
+display_name = "Bumblebee"
+faction = 0
+hp_max = 12
+signature_tag = "Recon Specialist"
+timeline_start = 3
+traits = Array[String]([])
+unit_id = "BUMBLEBEE"
+vp_value = 8
+weapons = [SubResource("WeaponData_twin_stingers"), SubResource("WeaponData_energon_blaster")]
