@@ -103,14 +103,18 @@ func _try_attack(enemy: Unit) -> bool:
 	if dist > attack_range:
 		status_label.text = "Fuera de rango de ataque (%d > %d)." % [dist, attack_range]
 		return true
-	combat_system.resolve_attack(active_unit, enemy, equipped_weapon)
+	# Capturar referencias ANTES de resolver: las senales (muerte de unidad,
+	# fin de activacion) pueden modificar active_unit/equipped_weapon durante
+	# resolve_attack y end_activation. Accederlas despues dio error de Nil.
+	var attacker_unit := active_unit
+	var attacker_name := attacker_unit.unit_data.display_name if attacker_unit.unit_data else "?"
+	var enemy_name := enemy.unit_data.display_name if enemy.unit_data else "?"
+	var weapon_name := equipped_weapon.display_name if equipped_weapon else "arma por defecto"
+	combat_system.resolve_attack(attacker_unit, enemy, equipped_weapon)
+	ErrorLogger.log("%s ataca a %s con %s" % [attacker_name, enemy_name, weapon_name])
 	# Terminar activación después de atacar (cambia turno)
-	GameState.end_activation(active_unit)
-	ErrorLogger.log("%s ataca a %s con %s" % [
-		active_unit.unit_data.display_name if active_unit.unit_data else "?",
-		enemy.unit_data.display_name if enemy.unit_data else "?",
-		equipped_weapon.display_name if equipped_weapon else "arma por defecto"
-	])
+	if is_instance_valid(attacker_unit):
+		GameState.end_activation(attacker_unit)
 	return true
 
 func _ready() -> void:
@@ -434,7 +438,7 @@ func _update_actions_hud_text() -> void:
 			var w = active_unit.unit_data.weapons[i]
 			var mark := ">" if equipped_weapon != null and w == equipped_weapon else " "
 			var rng: String = w.flechas_text if w.flechas_text != "" else str(w.flechas)
-			w_texts.append("%s[%d] %s (R%s/F%d/TL%d)" % [mark, i + 1, w.display_name, rng, w.punio_impacto, w.cronometro])
+			w_texts.append("%s[%d] %s (Rango %s / Fuerza %d dados / Coste TL %d)" % [mark, i + 1, w.display_name, rng, w.punio_impacto, w.cronometro])
 		weapon_line = "Armas: " + "  ".join(w_texts)
 	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts) + "\n" + weapon_line)
 

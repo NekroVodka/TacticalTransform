@@ -20,7 +20,7 @@ class_name WeaponData
 @export var critical_text: String = ""
 
 func get_summary() -> String:
-	var range_text := flechas_text if flechas_text != "" else str(flechas)
-	return "%s [TL %d / Rango %s / Fuerza %d]" % [
-		display_name, cronometro, range_text, punio_impacto
+	var range_text := flechas_text if flechas_text != "" else "%d hex" % flechas
+	return "%s (Rango %s | Fuerza %d dados | Coste TL %d)" % [
+		display_name, range_text, punio_impacto, cronometro
 	]

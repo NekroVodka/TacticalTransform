@@ -179,3 +179,22 @@
 - Revisar `user://logs/` para confirmar `[Equip]`/`[Combat]` correctos por unidad.
 
 **Sigue pendiente (Entrada 007):** spawn 3v3, habilidades (COMMAND/RESPONSE/CRITICAL) y terreno en combate.
+
+---
+
+## Entrada 009 - 2026-12-16 | Fix error runtime en ataque + tarjeta de unidad legible
+
+**Error reportado (runtime, Godot 4.7):**
+```
+E _try_attack: Invalid access to property or key 'unit_data' on a base object of type 'Nil'.
+  battle_scene.gd:109 @ _try_attack()  <- battle_scene.gd:274 @ _unhandled_input()
+```
+
+**Causa raiz:** en `_try_attack`, el log se ejecutaba DESPUES de `GameState.end_activation()`. Esa llamada emite `activation_ended` de forma sincrona -> `on_activation_ended` -> `_deselect_unit()` (pone `active_unit = null`) y arranca la siguiente activacion. Al volver a `_try_attack`, `active_unit` era Nil y el ternario `active_unit.unit_data...` petaba.
+
+**Fix (`battle_scene.gd`):** capturar referencias ANTES de `resolve_attack` (`attacker_unit`, nombres, arma) y llamar `end_activation` con la referencia capturada (`attacker_unit`), no con `active_unit`. Log movido antes del fin de activacion.
+
+**UX - tarjeta de unidad (peticion del usuario):** no se entendian siglas como "R7".
+- `battle_ui_controller.gd` `update_unit_info`: ahora muestra la faccion y una tarjeta de armas completa: `1. Ion Blaster / Rango: 2 hex | Fuerza: 5 dados | Coste TL: 3`, con `*` marcando el arma equipada y "(sin confirmar)" para rangos no numericos.
+- `battle_scene.gd` `_update_actions_hud_text`: `(Rango 2 / Fuerza 5 dados / Coste TL 3)` en vez de `(R2/F5/TL3)`.
+- `weapon_data.gd` `get_summary()`: mismos nombres completos.

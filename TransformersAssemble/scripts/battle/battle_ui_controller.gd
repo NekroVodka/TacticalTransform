@@ -124,8 +124,10 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 		return
 	var tile_text = u.current_tile.tile_id if u.current_tile else "Reserva"
 	var deployed = "Desplegado" if u.is_deployed else "En reserva"
-	_unit_info_label.text = "[b]%s[/b]\nJugador: %d\nEstado: %s\nHP: %d / %d\nTimeline: %d\nTile: %s" % [
+	var faction_name = "Autobots" if u.owner_player_id == 1 else "Decepticons"
+	var info := "[b]%s[/b]  [%s]\nJugador: %d\nEstado: %s\nHP: %d / %d\nTimeline: %d\nTile: %s" % [
 		u.unit_data.display_name if u.unit_data else "Unknown",
+		faction_name,
 		u.owner_player_id,
 		deployed,
 		u.hp,
@@ -133,6 +135,19 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 		u.timeline_position,
 		tile_text
 	]
+	# Tarjeta de armas con nombres completos (sin siglas tipo R7/F5/TL3)
+	if u.unit_data != null and not u.unit_data.weapons.is_empty():
+		info += "\n[b]Armas:[/b]"
+		var equipped = _scene.equipped_weapon if _scene != null and "equipped_weapon" in _scene else null
+		for i in range(u.unit_data.weapons.size()):
+			var w = u.unit_data.weapons[i]
+			var mark = "* " if w == equipped else "  "
+			var rng_text = "Rango: %s" % (w.flechas_text + " (sin confirmar)" if w.flechas_text != "" else "%d hex" % w.flechas)
+			info += "\n%s%d. %s\n     %s | Fuerza: %d dados | Coste TL: %d" % [
+				mark, i + 1, w.display_name, rng_text, w.punio_impacto, w.cronometro
+			]
+		info += "\n(* = arma equipada)"
+	_unit_info_label.text = info
 
 func update_turn_ui(next_unit) -> void:
 	if next_unit:
