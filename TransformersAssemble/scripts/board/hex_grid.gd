@@ -14,7 +14,7 @@ const COLUMNS: int = 15
 const EVEN_COLUMN_ROWS: int = 14  # A,C,E,G,I,K,M,O (0-based even)
 const ODD_COLUMN_ROWS: int = 13   # B,D,F,H,J,L,N
 
-@export var hex_size: float = 1.2
+@export var hex_size: float = 1.2:
 	set(value):
 		hex_size = maxf(0.4, value)
 
