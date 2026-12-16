@@ -426,7 +426,7 @@ func _update_actions_hud_text() -> void:
 		for i in range(active_unit.unit_data.weapons.size()):
 			var w = active_unit.unit_data.weapons[i]
 			var mark := ">" if equipped_weapon != null and w == equipped_weapon else " "
-			var rng := w.flechas_text if w.flechas_text != "" else str(w.flechas)
+			var rng: String = w.flechas_text if w.flechas_text != "" else str(w.flechas)
 			w_texts.append("%s[%d] %s (R%s/F%d/TL%d)" % [mark, i + 1, w.display_name, rng, w.punio_impacto, w.cronometro])
 		weapon_line = "Armas: " + "  ".join(w_texts)
 	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts) + "\n" + weapon_line)
