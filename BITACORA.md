@@ -408,3 +408,24 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - `battle_ui_controller.gd`: info de tile muestra "Garrison aliado/enemigo (Jugador N)".
 
 **Pendiente validar en Godot 4.7.2:** 14 casillas visibles, bloqueo de movimiento por Garrisons enemigos, ataque a Garrison enemigo (1 HP -> +2 VP), rescate de Garrison aliado (adyacente + 2 TL -> +2 VP), LoS bloqueada por Garrison enemigo, Engagement con Garrisons.
+
+---
+
+## Entrada 020 - 2026-12-16 | Cierre de sesion (dia 2)
+
+**Nucleos completados hoy (rama fix/battle-integration):**
+| Entrada | Nucleo |
+|---|---|
+| 016 | Fix Timeline: barrido secuencial (fin a activaciones fuera de orden) |
+| 017 | Escenario Sleeping Leviathan: 4 objetivos, disputa 14.4, puntuacion 5/5/8/8 por fase, victoria |
+| 018 | Panel de objetivos + VP visible durante la partida |
+| 019 | Garrisons del escenario (14.3): ataque +2 VP, rescate +2 VP, bloqueo movimiento/LoS, Engagement |
+
+**Nuevo material de referencia:** `IdeaBase/RefModels/` — hoja de modelos Transformers G1, guia tecnica de Megatron/Starscream/Soundwave y primer modelo 3D (`Soundwave.blend`). Base para sustituir los placeholders (BoxMesh) por modelos reales.
+
+**Pendiente para la proxima sesion:**
+1. Validar Garrisons en Godot 4.7.2 (las 6 comprobaciones de la entrada 019).
+2. Energy (2 fichas) y mejoras boca abajo (9) del escenario.
+3. Tactics Cards: mazo de 9 por jugador, robo de 3, jugar como accion (cartas en `IdeaBase/RefTacticsCards/`).
+4. Habilidades y estados (COMMAND/RESPONSE/ONGOING/CRITICAL + Slow/Disarm/Fracture).
+5. Modelos 3D reales (empezar por Soundwave.blend) sustituyendo los placeholder.
