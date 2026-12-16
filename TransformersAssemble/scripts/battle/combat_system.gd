@@ -55,9 +55,16 @@ func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 
 	# Paso 4: Respuestas [Before Attack Roll] - placeholder (expansible)
 
-	# Paso 5: Tirar dados d10
+	# Paso 5: Tirar dados d10 con modificadores de accuracy por terreno
 	var hits := 0
 	var critical := false
+	# Terreno: -1 accuracy atacando desde/hacia AGUA o DEBRIS (apilable);
+	# -2 MINOVSKY en ataques no adyacentes (sin apilar).
+	var accuracy_mod := _terrain_accuracy_modifier(attacker.current_tile, target.current_tile, distance)
+	# Cada punto negativo de accuracy sube el umbral de impacto (4+ por defecto).
+	var hit_threshold := 4 + accuracy_mod
+	if accuracy_mod != 0:
+		ErrorLogger.log("[Combat] Terreno: accuracy %d -> impacto en %d+ (distancia %d)" % [accuracy_mod, hit_threshold, distance])
 	for i in range(dice_count):
 		var roll := randi_range(1, 10)
 		if roll == 1:
@@ -65,7 +72,7 @@ func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 		elif roll >= 9:
 			critical = true
 			hits += 1
-		elif roll >= 4:
+		elif roll >= hit_threshold:
 			hits += 1
 
 	# Paso 6: Respuestas [After Attack Roll] - placeholder (expansible)
@@ -91,6 +98,31 @@ func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 		unit_defeated.emit(target)
 
 	combat_finished.emit(attacker, target, damage_after_shields, target_defeated)
+
+## Modificadores de accuracy por terreno (datos de terrain_types.gd):
+## - AGUA/DEBRIS: -1 atacando desde el tile del atacante y -1 atacando a un
+##   objetivo en ese tile (apilable entre atacante y objetivo).
+## - MINOVSKY: -2 en ataques NO adyacentes (distancia > 1) si el atacante o el
+##   objetivo estan dentro; no apila (aunque ambos lo esten).
+func _terrain_accuracy_modifier(attacker_tile, target_tile, distance: int) -> int:
+	var mod := 0
+	if attacker_tile != null:
+		var data := TerrainTypes.get_data(attacker_tile.terrain_type)
+		mod += int(data.get("accuracy_modifier_attacker", 0))
+	if target_tile != null:
+		var data_t := TerrainTypes.get_data(target_tile.terrain_type)
+		mod += int(data_t.get("accuracy_modifier_target", 0))
+	# Minovsky (no apila): solo en ataques no adyacentes
+	if distance > 1:
+		var in_minovsky := false
+		if attacker_tile != null and attacker_tile.terrain_type == TerrainTypes.TerrainType.MINOVSKY:
+			in_minovsky = true
+		if target_tile != null and target_tile.terrain_type == TerrainTypes.TerrainType.MINOVSKY:
+			in_minovsky = true
+		if in_minovsky:
+			var min_data := TerrainTypes.get_data(TerrainTypes.TerrainType.MINOVSKY)
+			mod += int(min_data.get("minovsky_accuracy_penalty", -2))
+	return mod
 
 ## Calcula distancia hex entre dos tiles.
 func hex_distance(a: HexTile, b: HexTile) -> int:

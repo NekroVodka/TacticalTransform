@@ -239,3 +239,31 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 **Motivo:** con el spawn 3v3 el tablero se ve completo de ancho, pero a 720p los botones superiores quedaban inaccesibles/apretados. La UI es full-rect con MarginContainer (16px), asi que a 1080p queda holgada sin tocar anchors.
 
 **Pendiente validar:** abrir en Godot 4.7.2 y comprobar que los 4 botones del TopBar son clicables y que ningun panel se sale de pantalla.
+
+---
+
+## Entrada 012 - 2026-12-16 | Terreno en combate: modificadores de accuracy
+
+**Archivo:** `TransformersAssemble/scripts/battle/combat_system.gd`
+
+**Estado previo:** el movimiento YA consumia terreno (`_movement_step_cost` usa `movement_cost`; `_can_enter_tile` bloquea impassable), pero los modificadores de accuracy de `terrain_types.gd` no se usaban en el combate: todas las tiradas impactaban en 4+.
+
+**Implementado:**
+- Nueva funcion `_terrain_accuracy_modifier(attacker_tile, target_tile, distance)` que lee de `TerrainTypes.DATA`:
+  - **AGUA / DEBRIS**: -1 accuracy atacando desde el tile del atacante + -1 atacando a objetivo en ese tile (apilable entre atacante y objetivo: -1, -2).
+  - **MINOVSKY**: -2 en ataques NO adyacentes (distancia > 1) si el atacante o el objetivo estan dentro; no apila.
+- En `resolve_attack`, paso 5: el umbral de impacto pasa de fijo `4+` a `4 + accuracy_mod`. Critico (9/10) y fallo automatico (1) sin cambios.
+- Log en `ErrorLogger`: `[Combat] Terreno: accuracy -1 -> impacto en 5+ (distancia N)` para validacion sin consola.
+
+**Tabla de efectos (d10, impacto base 4+):**
+| Situacion | Modificador | Impacta en |
+|-----------|-------------|------------|
+| Sin terreno | 0 | 4+ |
+| Atacante en agua/debris | -1 | 5+ |
+| Objetivo en agua/debris | -1 | 5+ |
+| Ambos en agua/debris | -2 | 6+ |
+| Ataque no adyacente con Minovsky (atacante u objetivo) | -2 | 6+ |
+
+**Terreno de demo para probar:** agua G06/G07/H06/I06/I07, debris F08/F09/G09, Minovsky J06/J07/K06.
+
+**Nota:** LoS sigue siendo placeholder (`has_line_of_sight` devuelve true); `blocks_los` de IMPASSABLE aun no se consume. Queda para cuando se implemente la linea de vision real.
