@@ -30,6 +30,8 @@ var _game_ended: bool = false
 var _units_acted_in_space: Array[Unit] = []
 # Objetivos de escenario (HexTiles) y su duenio (regla GA 14.4).
 var objective_tiles: Array[HexTile] = []
+# Garrisons del escenario (regla GA 14.3).
+var garrisons: Array[Garrison] = []
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -50,6 +52,10 @@ func reset_for_new_battle() -> void:
 		if is_instance_valid(tile):
 			tile.set_objective_owner(0)
 	objective_tiles.clear()
+	for g in garrisons:
+		if is_instance_valid(g):
+			g.queue_free()
+	garrisons.clear()
 	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
 # --- Registro de unidades ---
@@ -68,6 +74,20 @@ func unregister_unit(unit: Unit) -> void:
 	if unit == null:
 		return
 	units.erase(unit)
+
+## --- Registro de Garrisons ---
+
+func register_garrison(garrison: Garrison) -> void:
+	if garrison == null or not is_instance_valid(garrison):
+		return
+	if not garrisons.has(garrison):
+		garrisons.append(garrison)
+		add_log("Garrison registrado: %s" % garrison.display_name)
+
+func unregister_garrison(garrison: Garrison) -> void:
+	if garrison == null:
+		return
+	garrisons.erase(garrison)
 
 # --- Limpieza de referencias muertas ---
 

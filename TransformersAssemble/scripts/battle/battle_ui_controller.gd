@@ -107,6 +107,13 @@ func show_tile_info(tile, hover: bool, hex_grid) -> void:
 	if tile.occupying_unit is Unit:
 		var u = tile.occupying_unit
 		unit_hint = "\nUnit on tile: %s (Player %d)" % [u.unit_data.display_name, u.owner_player_id]
+	elif tile.occupying_unit is Garrison:
+		var g = tile.occupying_unit
+		var viewer = _scene.active_unit if _scene != null else null
+		var side = "enemigo"
+		if viewer != null and g.owner_player_id == viewer.owner_player_id:
+			side = "aliado"
+		unit_hint = "\nGarrison %s (Jugador %d)" % [side, g.owner_player_id]
 	var info := ""
 	info += prefix
 	info += "ID: %s\n" % tile.tile_id

@@ -387,3 +387,24 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - `battle_scene.tscn`: nuevo `ObjectivesPanel` (PanelContainer + RichTextLabel) entre el area de juego y el Timeline, altura fija 30px.
 - `battle_ui_controller.gd`: `update_objectives_hud()` pinta en una linea: **VP de ambos jugadores** (rojo J1 / morado J2) + cada objetivo con su valor y duenio: fichas de color ● J1 / ● J2 / ○ neutro. Ejemplo: `VP: 5 - 3   Objetivos: ● H08 [5 VP] J1   ○ G08 [5 VP] neutro   ● I08 [8 VP] J2   ○ H09 [8 VP] neutro`.
 - `battle_scene._refresh_hud()`: refresco en cada evento (cambio de control, VP, turno, fase).
+
+---
+
+## Entrada 019 - 2026-12-16 | Garrisons del escenario (regla GA 14.3)
+
+**Reglas aplicadas** (manual 14.3 + ficha Sleeping Leviathan):
+- Garrisons enemigos: **ata cabled**, 1 HP, derrotarlos da **2 VP**.
+- Garrisons aliados: **rescate** con unidad activa ADYACENTE pagando 2 TL -> **2 VP**.
+- Enemigos **bloquean movimiento y linea de vision** y **provocan Engagement**; aliados no bloquean.
+- Escenario: **7 Garrisons por jugador**.
+
+**Implementado:**
+- NUEVO `scripts/units/garrison.gd` (`Garrison`): entidad Node3D con owner, hp, tile actual, placeholder visual (caja de color de faccion), `take_damage/die/rescue/is_alive/is_enemy_of`.
+- `game_state.gd`: `garrisons` + `register_garrison/unregister_garrison` (+ limpieza en reset).
+- `battle_scene.gd`: spawn 7+7 en las zonas de cada jugador (columnas A/B y N/O); `_try_attack` ahora acepta Unidad o Garrison: enemigo -> ataca (mismo rango de arma, paga TL, termina activacion), aliado -> `_try_rescue_garrison` (adyacente + 2 TL + 2 VP, termina activacion); VP +2 al destruir Garrison enemigo; helper `_actor_name` (nombre seguro para Unidad o Garrison); highlights de ataque incluyen Garrisons enemigos en rango; `_build_simple_path` pasa el duenio para bloqueos.
+- `battle_movement_controller.gd`: `build_simple_path(..., owner_player_id)` — Garrison ALIADO no bloquea movimiento (su tile puede ser destino); los enemigos bloquean como siempre; `_show_range` con contexto de duenio.
+- `combat_system.gd`: senales y `resolve_attack/has_line_of_sight` aceptan objetivo Unidad O Garrison (sin tipo estricto); LoS: los Garrisons ENEMIGOS bloquean la linea como las unidades.
+- `unit.gd`: `get_engaged_enemies()` incluye Garrisons enemigos adyacentes a la misma elevacion.
+- `battle_ui_controller.gd`: info de tile muestra "Garrison aliado/enemigo (Jugador N)".
+
+**Pendiente validar en Godot 4.7.2:** 14 casillas visibles, bloqueo de movimiento por Garrisons enemigos, ataque a Garrison enemigo (1 HP -> +2 VP), rescate de Garrison aliado (adyacente + 2 TL -> +2 VP), LoS bloqueada por Garrison enemigo, Engagement con Garrisons.

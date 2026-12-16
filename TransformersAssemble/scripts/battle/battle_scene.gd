@@ -93,10 +93,15 @@ func _select_weapon(index: int) -> void:
 
 ## Punto ÚNICO de ataque: valida enemigo/rango, resuelve y SIEMPRE termina la activación.
 ## Devuelve true si el clic queda consumido (ataque ejecutado o aviso de fuera de rango).
-func _try_attack(enemy: Unit) -> bool:
+func _try_attack(enemy) -> bool:
 	if active_unit == null or not active_unit.is_deployed:
 		return false
-	if enemy == null or enemy.owner_player_id == active_unit.owner_player_id:
+	if enemy == null:
+		return false
+	# Garrison ALIADO: se rescata (adyacente + 2 TL), no se ataca (regla GA 14.3).
+	if enemy is Garrison and enemy.owner_player_id == active_unit.owner_player_id:
+		return _try_rescue_garrison(enemy)
+	if enemy.owner_player_id == active_unit.owner_player_id:
 		return false
 	var dist := combat_system.hex_distance(active_unit.current_tile, enemy.current_tile)
 	var attack_range := _get_attack_range()
@@ -107,9 +112,9 @@ func _try_attack(enemy: Unit) -> bool:
 	if active_unit.is_engaged() and not active_unit.is_engaged_with(enemy):
 		var engaged_names := []
 		for e in active_unit.get_engaged_enemies():
-			engaged_names.append(e.unit_data.display_name if e.unit_data else "?")
+			engaged_names.append(_actor_name(e))
 		status_label.text = "%s esta Engaged: debe atacar a %s." % [
-			active_unit.unit_data.display_name if active_unit.unit_data else "?",
+			_actor_name(active_unit),
 			", ".join(engaged_names)
 		]
 		return true
@@ -117,8 +122,8 @@ func _try_attack(enemy: Unit) -> bool:
 	# fin de activacion) pueden modificar active_unit/equipped_weapon durante
 	# resolve_attack y end_activation. Accederlas despues dio error de Nil.
 	var attacker_unit := active_unit
-	var attacker_name := attacker_unit.unit_data.display_name if attacker_unit.unit_data else "?"
-	var enemy_name := enemy.unit_data.display_name if enemy.unit_data else "?"
+	var attacker_name := _actor_name(attacker_unit)
+	var enemy_name := _actor_name(enemy)
 	var weapon_name: String = equipped_weapon.display_name if equipped_weapon else "arma por defecto"
 	combat_system.resolve_attack(attacker_unit, enemy, equipped_weapon)
 	ErrorLogger.log("%s ataca a %s con %s" % [attacker_name, enemy_name, weapon_name])
@@ -126,6 +131,38 @@ func _try_attack(enemy: Unit) -> bool:
 	if is_instance_valid(attacker_unit):
 		GameState.end_activation(attacker_unit)
 	return true
+
+## Rescate de Garrison ALIADO (regla GA 14.3): unidad activa ADYACENTE + 2 TL -> 2 VP.
+func _try_rescue_garrison(garrison) -> bool:
+	if garrison.current_tile == null:
+		return false
+	var dist := combat_system.hex_distance(active_unit.current_tile, garrison.current_tile)
+	if dist != 1:
+		status_label.text = "Para rescatar, %s debe estar ADYACENTE al Garrison." % _actor_name(active_unit)
+		return true
+	var rescuer := active_unit
+	GameState.pay_timeline_cost(rescuer, 2)
+	GameState.add_vp(rescuer.owner_player_id, 2)
+	status_label.text = "%s rescata un Garrison (+2 VP)." % _actor_name(rescuer)
+	ErrorLogger.log("%s rescata un Garrison (+2 VP)." % _actor_name(rescuer))
+	garrison.rescue()
+	GameState.unregister_garrison(garrison)
+	GameState.end_activation(rescuer)
+	return true
+
+## Nombre legible de un actor (Unidad o Garrison) sin asumir sus propiedades.
+func _actor_name(actor) -> String:
+	if actor == null:
+		return "?"
+	var data = actor.get("unit_data")
+	if data != null:
+		var unit_name: String = data.display_name
+		return unit_name
+	var actor_display = actor.get("display_name")
+	if actor_display != null:
+		var any_name: String = actor_display
+		return any_name
+	return "?"
 
 func _ready() -> void:
 	ui_controller = BattleUIControllerScript.new()
@@ -220,6 +257,9 @@ func _initialize_board_state() -> void:
 		var data: UnitData = load(entry[0]).duplicate()
 		_spawn_unit(data, 2, hex_grid.get_tile(entry[1]))
 
+	# Garrisons del escenario (7 por jugador, regla GA 14.3)
+	_spawn_garrisons()
+
 	# Enfocar cámara en el centro del tablero
 	tactical_camera.focus_on(Vector3.ZERO, true)
 	tactical_camera.set_zoom(24.0)
@@ -246,6 +286,26 @@ func _spawn_unit(p_data: UnitData, p_owner: int, p_start_tile: HexTile) -> void:
 
 	# Conectar señales de la unidad
 	unit_instance.unit_selected.connect(_select_unit)
+
+## Garrisons del escenario Sleeping Leviathan: 7 por jugador en su zona
+## (regla GA 14.3). Posiciones del prototipo: columnas A/B (J1) y N/O (J2).
+func _spawn_garrisons() -> void:
+	var p1_tiles := ["A04", "A05", "A06", "B04", "B05", "B06", "B07"]
+	var p2_tiles := ["O09", "O10", "O11", "N08", "N09", "N10", "N11"]
+	for id in p1_tiles:
+		var t := hex_grid.get_tile(id)
+		if t and not t.is_occupied:
+			_spawn_garrison(1, t)
+	for id in p2_tiles:
+		var t := hex_grid.get_tile(id)
+		if t and not t.is_occupied:
+			_spawn_garrison(2, t)
+
+func _spawn_garrison(p_owner: int, p_tile: HexTile) -> void:
+	var garrison := Garrison.new()
+	add_child(garrison)
+	garrison.setup(p_owner, p_tile)
+	GameState.register_garrison(garrison)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -297,13 +357,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 			var clicked_tile = input_controller.pick_tile_from_mouse(mb.position)
 			if clicked_tile:
-				# Fallback: if unit raycast missed but tile is occupied, treat as unit click.
-				if clicked_tile.occupying_unit is Unit:
-					var tile_unit := clicked_tile.occupying_unit as Unit
-					if active_unit and active_unit.is_deployed and tile_unit.owner_player_id != active_unit.owner_player_id:
-						if _try_attack(tile_unit):
+				# Fallback: raycast fallo pero el tile esta ocupado -> clic de actor.
+				var occupant = clicked_tile.occupying_unit
+				if occupant is Unit or occupant is Garrison:
+					if occupant is Garrison:
+						if active_unit and active_unit.is_deployed:
+							# Garrison: rescata (aliado) o ataca (enemigo); consume el clic.
+							_try_attack(occupant)
 							return
-					_select_unit(tile_unit)
+						status_label.text = "Selecciona tu unidad activa para interactuar con el Garrison."
+						return
+					if active_unit and active_unit.is_deployed and occupant.owner_player_id != active_unit.owner_player_id:
+						if _try_attack(occupant):
+							return
+					_select_unit(occupant as Unit)
 					return
 				hex_grid.select_tile(clicked_tile)
 				_on_tile_selected(clicked_tile)
@@ -370,16 +437,21 @@ func _on_tile_selected(tile: HexTile) -> void:
 	selection_marker.visible = true
 	selection_marker.global_position = HexTile.surface_position(tile) + Vector3(0, 0.06, 0)
 
-	# Si hay unidad activa desplegada, intentar ataque primero
-	if active_unit and active_unit.is_deployed and tile.occupying_unit is Unit:
-		var enemy := tile.occupying_unit as Unit
-		if enemy.owner_player_id != active_unit.owner_player_id:
-			# Unidad enemiga: _try_attack resuelve o avisa de rango (consume el clic)
-			_try_attack(enemy)
+	# Si hay unidad activa desplegada, interaccion primero (ataque/rescate/seleccion)
+	if active_unit and active_unit.is_deployed:
+		var occupant = tile.occupying_unit
+		if occupant is Unit or occupant is Garrison:
+			if occupant is Garrison:
+				# Garrison: rescata si es aliado, ataca si es enemigo (consume el clic)
+				_try_attack(occupant)
+				return
+			if occupant.owner_player_id != active_unit.owner_player_id:
+				# Unidad enemiga: _try_attack resuelve o avisa de rango (consume el clic)
+				_try_attack(occupant)
+				return
+			# Unidad aliada: seleccionarla
+			_select_unit(occupant as Unit)
 			return
-		# Unidad aliada: seleccionarla
-		_select_unit(enemy)
-		return
 
 	# Si hay unidad activa y el tile es de movimiento, moverla (prototipo: 1 avance por activacion)
 	# Comprueba el registro LÓGICO del movement_controller (no el estado visual, que select_tile puede sobrescribir).
@@ -424,11 +496,18 @@ func _show_movement_range() -> void:
 			var dist := combat_system.hex_distance(active_unit.current_tile, u.current_tile)
 			if dist <= _get_attack_range():
 				attack_tiles.append(u.current_tile)
+	# Garrisons ENEMIGOS en rango: tambien atacables (regla GA 14.3)
+	for g in GameState.garrisons:
+		if is_instance_valid(g) and g.is_alive() and g.owner_player_id != active_unit.owner_player_id and g.current_tile:
+			var gdist := combat_system.hex_distance(active_unit.current_tile, g.current_tile)
+			if gdist <= _get_attack_range():
+				attack_tiles.append(g.current_tile)
 	hex_grid.highlight_tiles(attack_tiles, HexTile.TileState.ATTACK)
 	hex_grid.select_tile(active_unit.current_tile)
 
 func _build_simple_path(start: HexTile, goal: HexTile, max_cost: int) -> Array[HexTile]:
-	return movement_controller.build_simple_path(start, goal, max_cost)
+	var owner_id := active_unit.owner_player_id if active_unit else 0
+	return movement_controller.build_simple_path(start, goal, max_cost, false, owner_id)
 
 func _start_move(path: Array[HexTile]) -> void:
 	movement_controller.start_move(active_unit, path)
@@ -527,39 +606,48 @@ func _deselect_unit() -> void:
 func _on_unit_selected_signal(p_unit: Unit) -> void:
 	_select_unit(p_unit)
 
-func _on_combat_started(attacker: Unit, target: Unit) -> void:
-	status_label.text = "%s ataca a %s" % [attacker.unit_data.display_name, target.unit_data.display_name]
+func _on_combat_started(attacker, target) -> void:
+	status_label.text = "%s ataca a %s" % [_actor_name(attacker), _actor_name(target)]
 
-func _on_combat_blocked(attacker: Unit, target: Unit, reason: String) -> void:
+func _on_combat_blocked(attacker, target, reason: String) -> void:
 	status_label.text = "%s no puede atacar a %s: %s." % [
-		attacker.unit_data.display_name if attacker.unit_data else "?",
-		target.unit_data.display_name if target.unit_data else "?",
+		_actor_name(attacker),
+		_actor_name(target),
 		reason
 	]
 
-func _on_combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool) -> void:
+func _on_combat_finished(attacker, target, damage_dealt: int, target_defeated: bool) -> void:
 	ui_controller.update_combat_log()
 	ui_controller.update_timeline_hud(active_unit)
 	if target_defeated:
-		status_label.text = "%s derrota a %s (%d daño)" % [attacker.unit_data.display_name, target.unit_data.display_name, damage_dealt]
+		status_label.text = "%s derrota a %s (%d daño)" % [_actor_name(attacker), _actor_name(target), damage_dealt]
 	else:
-		status_label.text = "%s inflige %d daño a %s" % [attacker.unit_data.display_name, damage_dealt, target.unit_data.display_name]
+		status_label.text = "%s inflige %d daño a %s" % [_actor_name(attacker), damage_dealt, _actor_name(target)]
 
-func _on_damage_applied(unit: Unit, _damage: int, _hp_remaining: int) -> void:
-	_update_unit_info(unit)
+func _on_damage_applied(actor, _damage: int, _hp_remaining: int) -> void:
+	if actor is Unit:
+		_update_unit_info(actor)
 
-func _on_unit_defeated_from_combat(unit: Unit) -> void:
-	status_label.text = "%s ha sido derrotado" % [unit.unit_data.display_name]
-	if unit == active_unit:
-		_deselect_unit()
-	units.erase(unit)
-	GameState.unregister_unit(unit)
-	# VP por derrotar unidad enemiga (valor de su carta, regla GA 14.2)
-	var opponent := 2 if unit.owner_player_id == 1 else 1
-	var vp: int = unit.unit_data.vp_value if unit.unit_data else 0
-	GameState.add_vp(opponent, vp)
-	# Eliminar el nodo de la unidad muerta del tablero
-	unit.queue_free()
+func _on_unit_defeated_from_combat(unit) -> void:
+	if unit is Unit:
+		status_label.text = "%s ha sido derrotado" % [_actor_name(unit)]
+		if unit == active_unit:
+			_deselect_unit()
+		units.erase(unit)
+		GameState.unregister_unit(unit)
+		# VP por derrotar unidad enemiga (valor de su carta, regla GA 14.2)
+		var opponent := 2 if unit.owner_player_id == 1 else 1
+		var vp: int = unit.unit_data.vp_value if unit.unit_data else 0
+		GameState.add_vp(opponent, vp)
+		# Eliminar el nodo de la unidad muerta del tablero
+		unit.queue_free()
+	elif unit is Garrison:
+		# Garrison enemigo derrotado: 2 VP para su rival (regla GA 14.3)
+		var garrison_opponent := 2 if unit.owner_player_id == 1 else 1
+		GameState.add_vp(garrison_opponent, 2)
+		GameState.unregister_garrison(unit)
+		status_label.text = "%s destruido (+2 VP)" % _actor_name(unit)
+		ErrorLogger.log("%s destruido (+2 VP para Jugador %d)." % [_actor_name(unit), garrison_opponent])
 
 # --- Botones de escena ---
 

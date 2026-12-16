@@ -4,11 +4,11 @@ class_name CombatSystem
 ## Sistema de combate separado: dados d10, secuencia de ataque, daño, escudos, línea de visión.
 ## Responsabilidad única: resolver un ataque entre dos unidades según reglas de Gundam Assemble.
 
-signal combat_started(attacker: Unit, target: Unit)
-signal combat_finished(attacker: Unit, target: Unit, damage_dealt: int, target_defeated: bool)
-signal damage_applied(unit: Unit, damage: int, hp_remaining: int)
-signal unit_defeated(unit: Unit)
-signal combat_blocked(attacker: Unit, target: Unit, reason: String)
+signal combat_started(attacker: Unit, target)
+signal combat_finished(attacker: Unit, target, damage_dealt: int, target_defeated: bool)
+signal damage_applied(actor, damage: int, hp_remaining: int)
+signal unit_defeated(actor)
+signal combat_blocked(attacker: Unit, target, reason: String)
 
 # --- Configuración de armas placeholder (hasta que lleguen cartas reales) ---
 # En futuro: cargar desde unit_data.weapons
@@ -25,7 +25,7 @@ func setup(p_hex_grid) -> void:
 ## Resuelve un ataque completo siguiendo los 9 pasos oficiales de Gundam Assemble.
 ## Resuelve un ataque completo. `weapon` (WeaponData) aporta rango/fuerza/TL reales;
 ## si es null se usan los DEFAULT_* (retrocompatible).
-func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
+func resolve_attack(attacker: Unit, target, weapon = null) -> void:
 	if attacker == null or target == null:
 		return
 	if not is_instance_valid(attacker) or not is_instance_valid(target):
@@ -165,7 +165,7 @@ func hex_distance(a: HexTile, b: HexTile) -> int:
 ##   3. Con elevaciones distintas: terreno o enemigo a la elevacion del que esta
 ##      mas alto (se ve por encima de lo que esta mas bajo).
 ## Las estructuras enemigas (Base/Garrison) quedan para cuando existan en el mapa.
-func has_line_of_sight(attacker: Unit, target: Unit) -> bool:
+func has_line_of_sight(attacker: Unit, target) -> bool:
 	if attacker == null or target == null:
 		return false
 	if attacker.current_tile == null or target.current_tile == null:
@@ -189,10 +189,14 @@ func has_line_of_sight(attacker: Unit, target: Unit) -> bool:
 		# Regla 3 (elevaciones distintas): terreno a la altura del mas alto
 		if not same_elevation and tile.elevation == hi:
 			return false
-		# Regla 2: unidad ENEMIGA (no el objetivo) a la elevacion bloqueante
+		# Regla 2: bloqueante ENEMIGO (no el objetivo: Unidad o Garrison) a la elevacion bloqueante
 		var occupant = tile.occupying_unit
-		if occupant is Unit and occupant != target and occupant.owner_player_id != attacker.owner_player_id:
-			if tile.elevation == blocker_elevation:
+		if occupant != null and occupant != target and occupant != attacker:
+			var is_enemy_blocker := false
+			if occupant is Unit or occupant is Garrison:
+				if occupant.owner_player_id != attacker.owner_player_id:
+					is_enemy_blocker = true
+			if is_enemy_blocker and tile.elevation == blocker_elevation:
 				return false
 	return true
 

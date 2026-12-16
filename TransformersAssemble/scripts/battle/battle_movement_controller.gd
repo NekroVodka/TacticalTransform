@@ -63,14 +63,18 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 	# salta: puede pasar sobre enemigos a menor elevacion y solo paga movimiento
 	# extra al SUBIR por encima de su elevacion de inicio. En nivel 0 no se salta.
 	var jumping: bool = origin.elevation > 0
+	# Contexto de jugador: los Garrisons ALIADOS no bloquean (regla GA 14.3).
+	var owner_id: int = active_unit.owner_player_id
 	for t in hex_grid.get_tiles_in_range(origin, max_range):
 		if t == origin:
 			continue
 		if t.is_occupied:
-			continue
+			# Un Garrison ALIADO no bloquea: su tile sí es destino valido.
+			if not (t.occupying_unit is Garrison and t.occupying_unit.owner_player_id == owner_id):
+				continue
 		if not t.is_passable:
 			continue
-		var path = build_simple_path(origin, t, max_range, jumping)
+		var path = build_simple_path(origin, t, max_range, jumping, owner_id)
 		if path.is_empty():
 			continue
 		# Registro lógico + estado visual.
@@ -87,7 +91,7 @@ func show_dash_range(active_unit) -> void:
 	# Dash: acción principal, 2 hex, coste TL 2.
 	_show_range(active_unit, 2, HexTile.TileState.DASH, movement_dash_tiles)
 
-func build_simple_path(start, goal, max_cost, jumping: bool = false) -> Array[HexTile]:
+func build_simple_path(start, goal, max_cost, jumping: bool = false, owner_player_id: int = 0) -> Array[HexTile]:
 	# Cadena tipada: todo lo que se construya aquí es Array[HexTile],
 	# así los consumidores (_build_simple_path, _start_move) no coercen en runtime.
 	var queue: Array[HexTile] = [start]
@@ -110,9 +114,14 @@ func build_simple_path(start, goal, max_cost, jumping: bool = false) -> Array[He
 		for next in hex_grid.get_neighbors(current):
 			if not next.is_passable:
 				continue
-			# Ocupado bloquea... salvo saltando sobre ENEMIGOS a menor elevacion.
+			# Ocupado bloquea... salvo: saltando sobre enemigos a menor elevacion, o un
+			# Garrison ALIADO (los enemigos bloquean movimiento, regla GA 14.3).
 			if next.is_occupied and next != goal:
-				var can_jump_over: bool = jumping and next.elevation < start_elevation
+				var can_jump_over: bool = false
+				if jumping and next.elevation < start_elevation:
+					can_jump_over = true
+				elif next.occupying_unit is Garrison and next.occupying_unit.owner_player_id == owner_player_id:
+					can_jump_over = true
 				if not can_jump_over:
 					continue
 			var step_cost := maxi(1, next.movement_cost)

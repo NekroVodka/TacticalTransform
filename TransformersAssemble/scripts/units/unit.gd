@@ -112,8 +112,10 @@ func _hex_distance_to(tile: HexTile) -> int:
 	return maxi(absi(dq), maxi(absi(dr), absi(dq + dr)))
 
 ## Enemigos con los que esta Engaged (adyacentes y a la misma elevacion).
-func get_engaged_enemies() -> Array[Unit]:
-	var result: Array[Unit] = []
+## Incluye unidades ENEMIGAS y Garrisons ENEMIGOS (regla GA: los Garrisons
+## provocan Engagement igual que las unidades).
+func get_engaged_enemies() -> Array:
+	var result: Array = []
 	if current_tile == null:
 		return result
 	for u in GameState.units:
@@ -127,6 +129,17 @@ func get_engaged_enemies() -> Array[Unit]:
 			continue
 		if _hex_distance_to(u.current_tile) == 1:
 			result.append(u)
+	for g in GameState.garrisons:
+		if not is_instance_valid(g) or not g.is_alive():
+			continue
+		if g.owner_player_id == owner_player_id:
+			continue
+		if g.current_tile == null:
+			continue
+		if g.current_tile.elevation != current_tile.elevation:
+			continue
+		if _hex_distance_to(g.current_tile) == 1:
+			result.append(g)
 	return result
 
 ## true si esta Engaged con al menos un enemigo.
