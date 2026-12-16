@@ -31,15 +31,16 @@ func resolve_attack(attacker: Unit, target: Unit, weapon = null) -> void:
 	var tl_cost := DEFAULT_TL_COST
 	var dice_count := DEFAULT_STRENGTH
 	if weapon != null:
-		# Armas con valor no numérico (p.ej. "SP") aún no tienen mecánica confirmada.
-		if weapon.flechas_text != "":
-			combat_finished.emit(attacker, target, 0, false)
-			return
+		print("[Combat] Atacando con arma: %s (Rango %d, TL %d, Fuerza %d)" % [
+			weapon.display_name, weapon.flechas, weapon.cronometro, weapon.punio_impacto
+		])
 		weapon_range = weapon.flechas
 		tl_cost = weapon.cronometro
 		dice_count = weapon.punio_impacto
 		if dice_count <= 0:
 			dice_count = 1
+	else:
+		print("[Combat] SIN ARMA (null): usando DEFAULT_* (rango 1, TL 2, fuerza 4)")
 
 	combat_started.emit(attacker, target)
 

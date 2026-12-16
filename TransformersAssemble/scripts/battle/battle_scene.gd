@@ -63,11 +63,16 @@ func _get_attack_range() -> int:
 func _equip_default_weapon() -> void:
 	equipped_weapon = null
 	if active_unit == null or active_unit.unit_data == null:
+		print("[Equip] Sin unidad activa o sin unit_data.")
 		return
-	for w in active_unit.unit_data.weapons:
+	var weapons = active_unit.unit_data.weapons
+	print("[Equip] %s: %d armas en la carta." % [active_unit.unit_data.display_name, weapons.size()])
+	for w in weapons:
+		print("[Equip]   arma: %s (flechas_text='%s')" % [w.display_name, str(w.flechas_text)])
 		if w.flechas_text == "":
 			equipped_weapon = w
 			break
+	print("[Equip] Equipada: %s" % ("null" if equipped_weapon == null else equipped_weapon.display_name))
 
 ## Cambia el arma equipada por índice (teclas 1/2). Rechaza rangos no confirmados.
 func _select_weapon(index: int) -> void:
@@ -415,15 +420,16 @@ func _update_actions_hud_text() -> void:
 		parts.append("Attack")
 		parts.append("Dash (Space)")
 	parts.append("Pass (Enter)")
-	var weapon_line := "Arma: -"
-	if equipped_weapon != null:
-		weapon_line = "Arma: %s (Rango %d, Fuerza %d, TL %d) [1/2]" % [
-			equipped_weapon.display_name,
-			equipped_weapon.flechas,
-			equipped_weapon.punio_impacto,
-			equipped_weapon.cronometro
-		]
-	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts) + " | " + weapon_line)
+	var weapon_line := "Armas: -"
+	if active_unit != null and active_unit.unit_data != null and not active_unit.unit_data.weapons.is_empty():
+		var w_texts := []
+		for i in range(active_unit.unit_data.weapons.size()):
+			var w = active_unit.unit_data.weapons[i]
+			var mark := ">" if equipped_weapon != null and w == equipped_weapon else " "
+			var rng := w.flechas_text if w.flechas_text != "" else str(w.flechas)
+			w_texts.append("%s[%d] %s (R%s/F%d/TL%d)" % [mark, i + 1, w.display_name, rng, w.punio_impacto, w.cronometro])
+		weapon_line = "Armas: " + "  ".join(w_texts)
+	ui_controller.update_actions_hud("Acciones: " + " | ".join(parts) + "\n" + weapon_line)
 
 func _deploy_unit_from_base(p_unit: Unit) -> void:
 	var base := base_tile_p1 if p_unit.owner_player_id == 1 else base_tile_p2
