@@ -60,7 +60,7 @@ func place_on_tile(tile: HexTile) -> void:
 
 	current_tile = tile
 	tile.set_occupant(self)
-	global_position = tile.global_position + Vector3(0, 0.25, 0)
+	global_position = HexTile.surface_position(tile) + Vector3(0, 0.25, 0)
 	_update_visual()
 
 ## Mueve la unidad de su tile actual a un nuevo tile (emitirǭ se��al).
@@ -150,7 +150,7 @@ func _update_visual() -> void:
 
 	# Elevación visual según el tile actual
 	if current_tile:
-		position.y = current_tile.elevation * 0.25 + 0.25
+		position.y = HexTile.ELEVATION_STEP_HEIGHT * current_tile.elevation + 0.25
 	else:
 		# Unidad en reserva: posición visual fuera del tablero (área de reserva)
 		# Separar por jugador para que no queden una encima de otra

@@ -43,7 +43,7 @@ func handle_select_unit(p_unit) -> void:
 		if p_unit.is_deployed and p_unit.current_tile:
 			hex_grid.select_tile(p_unit.current_tile)
 			scene.selection_marker.visible = true
-			scene.selection_marker.global_position = p_unit.current_tile.global_position + Vector3(0, 0.06, 0)
+			scene.selection_marker.global_position = HexTile.surface_position(p_unit.current_tile) + Vector3(0, 0.06, 0)
 			scene._show_movement_range()
 		scene._update_unit_info(p_unit)
 		scene.status_label.text = "Unidad activa: %s" % (p_unit.unit_data.display_name if p_unit.unit_data else "?")
@@ -93,7 +93,7 @@ func on_unit_activated(p_unit) -> void:
 		scene.tactical_camera.focus_on(p_unit.current_tile.global_position, false)
 		hex_grid.select_tile(p_unit.current_tile)
 		scene.selection_marker.visible = true
-		scene.selection_marker.global_position = p_unit.current_tile.global_position + Vector3(0, 0.06, 0)
+		scene.selection_marker.global_position = HexTile.surface_position(p_unit.current_tile) + Vector3(0, 0.06, 0)
 		scene._show_movement_range()
 		scene._update_unit_info(p_unit)
 

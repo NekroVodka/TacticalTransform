@@ -295,3 +295,20 @@ Anadir una unidad = nueva linea en el array. Despliegue: columna A (J1) vs colum
 4. Atacar por encima de la loma a un objetivo al otro lado: bloqueado ("Sin linea de vision").
 5. Entre dos unidades a nivel 0 con la loma en medio: tambien bloqueado (terreno mas alto que ambos).
 6. Aliados NO bloquean la linea; enemigos a la misma elevacion, si.
+
+---
+
+## Entrada 014 - 2026-12-16 | Elevacion like separate 3D object (arquitectura corregida)
+
+**Feedback del usuario:** la elevacion funcionaba pero estaba mal planteada: la implementacion anterior subia el NODO COMPLETO del hex (malla + colision + etiqueta). Ademas la colision elevada podria solaparse con la caja de la unidad y romper el picking.
+
+**Arquitectura correcta implementada:**
+- **La malla del hex se queda plana** en el suelo (donde siempre estuvo).
+- **La elevacion es un OBJETO 3D SEPARADO** (`_elevation_block`, hijo del tile): por ahora un prisma hexagonal de color placeholder (CylinderMesh de 6 lados, misma orientacion flat-top que la malla; marron claro nivel 1, marron oscuro nivel 2+). Mas adelante se sustituye por la malla real del terreno (colinas, rocas, edificios) sin tocar la logica.
+- **El seguimiento logico es por datos**: `elevation` (int) en el tile; la unidad se coloca con `HexTile.surface_position(tile)` (suelo + altura de la plataforma) y su tarjeta muestra `Tile: I08 (Elev. 2)`. El robot "lee" su hex por `current_tile`, nunca por posicion visual.
+- Nuevo helper estatico `HexTile.surface_position(tile)` usado por: `unit.place_on_tile`, animacion de movimiento (`battle_movement_controller`), marcador de seleccion (`battle_scene`, `battle_turn_controller` x2) y etiqueta de ID del propio tile.
+- Constante compartida `HexTile.ELEVATION_STEP_HEIGHT = 0.25` (altura visual por nivel).
+
+**Cerrado el riesgo de picking:** la colision del tile sigue desactivada y el bloque de elevacion no tiene colision: los raycasts de unidad (Area3D) ya no pueden coincidir con geometria elevada. El picking de tiles sigue siendo plano (plano y=0 + conversion axial), asi que clicar un hex elevado funciona igual.
+
+**Pendiente validar en Godot 4.7.2:** colina visible como prisma de color sobre la malla plana, unidades de pie ENCIMA del prisma (no hundidas), marcador de seleccion flotando a la altura correcta, IDs de tile legibles sobre la plataforma.

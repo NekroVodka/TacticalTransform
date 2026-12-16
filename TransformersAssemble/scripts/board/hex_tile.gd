@@ -29,11 +29,18 @@ enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, DASH, ATTACK, BLOCKED, OCCUP
 var current_state: TileState = TileState.NORMAL
 var base_state: TileState = TileState.NORMAL  # state to return to when not hovered/selected
 
+## Altura visual por nivel de elevacion (placeholder; ajustar al arte final).
+const ELEVATION_STEP_HEIGHT := 0.25
+
 var hex_size: float = 1.0
 var _mesh_instance: MeshInstance3D
 var _outline_mesh: MeshInstance3D
 var _collision: CollisionShape3D
 var _label: Label3D
+# Objeto 3D SEPARADO que representa el terreno elevado (placeholder: prisma
+# hexagonal de color). La malla del hex se queda plana en el suelo; esto mas
+# adelante sera la malla real del terreno (colina, rocas, etc.).
+var _elevation_block: MeshInstance3D
 
 # State colors (can be overridden by grid)
 var state_colors: Dictionary = {
@@ -95,6 +102,12 @@ func _build_visuals() -> void:
 	_label.modulate = Color(0.8, 0.9, 1.0, 0.55)
 	_label.no_depth_test = false
 	add_child(_label)
+
+	# Objeto de elevacion (placeholder hexagonal). elevation 0 = invisible.
+	_elevation_block = MeshInstance3D.new()
+	_elevation_block.name = "ElevationBlock"
+	add_child(_elevation_block)
+	_refresh_elevation_visual()
 
 	# Input picking is handled by BattleScene raycast for consistent behavior.
 	# Keep ray_pickable disabled so Area3D object picking does not consume mouse events.
@@ -248,7 +261,7 @@ func set_terrain(new_terrain: TerrainTypes.TerrainType) -> void:
 	is_passable = not bool(data.get("blocks_movement", false))
 	var elev_offset := int(data.get("elevation_offset", 0))
 	elevation = max(elevation, elev_offset)
-	set_elevation_level(elevation)  # refresca la altura visual del hex
+	set_elevation_level(elevation)  # refresca el objeto visual de elevacion
 	_refresh_visual()
 
 func set_occupant(unit: Node) -> void:
@@ -264,7 +277,44 @@ func set_occupant(unit: Node) -> void:
 
 func set_elevation_level(level: int) -> void:
 	elevation = maxi(0, level)
-	position.y = elevation * 0.25
+	# La elevacion es solo dato + objeto visual; la malla del hex no se mueve.
+	_refresh_elevation_visual()
+
+## Refresca el objeto visual de elevacion: prisma hexagonal de color sobre la
+## malla plana del hex. elevation 0 = invisible. Mas adelante este objeto se
+## sustituye por la malla real del terreno (colina, rocas, edificios...).
+func _refresh_elevation_visual() -> void:
+	if _elevation_block == null:
+		return
+	if elevation <= 0:
+		_elevation_block.visible = false
+		if _label != null:
+			_label.position.y = 0.06
+		return
+	_elevation_block.visible = true
+	var height := ELEVATION_STEP_HEIGHT * elevation
+	var prism := CylinderMesh.new()
+	prism.top_radius = hex_size * 0.92
+	prism.bottom_radius = hex_size * 0.92
+	prism.height = height
+	prism.radial_segments = 6  # hexagonal: misma orientacion flat-top que la malla
+	_elevation_block.mesh = prism
+	_elevation_block.position = Vector3(0, height / 2.0, 0)
+	var mat := StandardMaterial3D.new()
+	# Color placeholder por nivel (1 = marron claro, 2+ = marron oscuro)
+	mat.albedo_color = Color(0.55, 0.45, 0.30) if elevation == 1 else Color(0.40, 0.34, 0.26)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_elevation_block.material_override = mat
+	# La etiqueta de ID flota sobre la plataforma
+	if _label != null:
+		_label.position.y = height + 0.06
+
+## Punto en la SUPERFICIE de un tile (suelo + altura de su plataforma de
+## elevacion). Usar para colocar unidades, marcadores, efectos, etc.
+static func surface_position(tile: HexTile) -> Vector3:
+	if tile == null:
+		return Vector3.ZERO
+	return tile.global_position + Vector3(0, ELEVATION_STEP_HEIGHT * tile.elevation, 0)
 
 func _on_mouse_entered() -> void:
 	if current_state != TileState.SELECTED:

@@ -125,7 +125,7 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 	var tile_text = u.current_tile.tile_id if u.current_tile else "Reserva"
 	var deployed = "Desplegado" if u.is_deployed else "En reserva"
 	var faction_name = "Autobots" if u.owner_player_id == 1 else "Decepticons"
-	var info := "[b]%s[/b]  [%s]\nJugador: %d\nEstado: %s\nHP: %d / %d\nTimeline: %d\nTile: %s" % [
+	var info := "[b]%s[/b]  [%s]\nJugador: %d\nEstado: %s\nHP: %d / %d\nTimeline: %d\nTile: %s (Elev. %d)" % [
 		u.unit_data.display_name if u.unit_data else "Unknown",
 		faction_name,
 		u.owner_player_id,
@@ -133,7 +133,8 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 		u.hp,
 		u.unit_data.hp_max if u.unit_data else 0,
 		u.timeline_position,
-		tile_text
+		tile_text,
+		u.current_tile.elevation if u.current_tile else 0
 	]
 	# Tarjeta de armas con nombres completos (sin siglas tipo R7/F5/TL3)
 	if u.unit_data != null and not u.unit_data.weapons.is_empty():

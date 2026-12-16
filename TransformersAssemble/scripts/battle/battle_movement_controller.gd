@@ -156,7 +156,7 @@ func process_move(delta: float, active_unit) -> void:
 		return
 
 	var next_tile: HexTile = move_path[0]
-	var target_pos: Vector3 = next_tile.global_position + Vector3(0, 0.25, 0)
+	var target_pos: Vector3 = HexTile.surface_position(next_tile) + Vector3(0, 0.25, 0)
 	var step = move_speed * delta
 	var dist = active_unit.global_position.distance_to(target_pos)
 	if dist <= step:

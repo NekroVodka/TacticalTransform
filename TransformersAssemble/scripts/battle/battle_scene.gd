@@ -347,7 +347,7 @@ func _on_tile_selected(tile: HexTile) -> void:
 
 	# Move selection marker
 	selection_marker.visible = true
-	selection_marker.global_position = tile.global_position + Vector3(0, 0.06, 0)
+	selection_marker.global_position = HexTile.surface_position(tile) + Vector3(0, 0.06, 0)
 
 	# Si hay unidad activa desplegada, intentar ataque primero
 	if active_unit and active_unit.is_deployed and tile.occupying_unit is Unit:
@@ -465,7 +465,7 @@ func _deploy_unit_from_base(p_unit: Unit) -> void:
 	p_unit.is_deployed = true
 	hex_grid.select_tile(base)
 	selection_marker.visible = true
-	selection_marker.global_position = base.global_position + Vector3(0, 0.06, 0)
+	selection_marker.global_position = HexTile.surface_position(base) + Vector3(0, 0.06, 0)
 	_show_movement_range()
 	mode_label.text = "%s desplegado en %s. Mueve a un hex verde." % [p_unit.unit_data.display_name, base.tile_id]
 	status_label.text = "Desplegado: %s en %s" % [p_unit.unit_data.display_name, base.tile_id]
