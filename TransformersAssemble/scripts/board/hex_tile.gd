@@ -22,6 +22,9 @@ var is_occupied: bool = false
 var occupying_unit: Node = null
 var is_passable: bool = true
 var is_target: bool = false
+# Objetivo de escenario (Sleeping Leviathan): duenio 0=neutral, 1, 2; VP por fase.
+var objective_owner: int = 0
+var objective_vp: int = 0
 
 # --- Visual/state ---
 enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, DASH, ATTACK, BLOCKED, OCCUPIED, OBJECTIVE }
@@ -37,6 +40,8 @@ var _mesh_instance: MeshInstance3D
 var _outline_mesh: MeshInstance3D
 var _collision: CollisionShape3D
 var _label: Label3D
+# Marcador visual del objetivo (poste de color por duenio).
+var _objective_marker: MeshInstance3D
 # Objeto 3D SEPARADO que representa el terreno elevado (placeholder: prisma
 # hexagonal de color). La malla del hex se queda plana en el suelo; esto mas
 # adelante sera la malla real del terreno (colina, rocas, etc.).
@@ -274,6 +279,58 @@ func set_occupant(unit: Node) -> void:
 	if current_state != TileState.HOVER and current_state != TileState.SELECTED:
 		current_state = base_state
 	_refresh_visual()
+
+## Convierte este tile en objetivo de escenario (duenio neutral + marcador).
+func setup_objective(vp: int) -> void:
+	is_target = true
+	objective_vp = vp
+	objective_owner = 0
+	set_base_state(TileState.OBJECTIVE)
+	set_tile_state(TileState.OBJECTIVE)
+	if _objective_marker == null:
+		_objective_marker = MeshInstance3D.new()
+		_objective_marker.name = "ObjectiveMarker"
+		var marker_mesh := CylinderMesh.new()
+		marker_mesh.top_radius = 0.16
+		marker_mesh.bottom_radius = 0.16
+		marker_mesh.height = 0.55
+		marker_mesh.radial_segments = 6
+		_objective_marker.mesh = marker_mesh
+		add_child(_objective_marker)
+	_refresh_objective_marker()
+
+## Cambia el duenio del objetivo (0 neutral, 1, 2) y refresca el marcador.
+func set_objective_owner(owner: int) -> void:
+	objective_owner = owner
+	_refresh_objective_marker()
+
+## Poste de color sobre la plataforma: gris neutral, rojo J1, morado J2.
+func _refresh_objective_marker() -> void:
+	if _objective_marker == null:
+		return
+	if not is_target:
+		_objective_marker.visible = false
+		return
+	_objective_marker.visible = true
+	var height := ELEVATION_STEP_HEIGHT * elevation
+	_objective_marker.position = Vector3(0, height + 0.4, 0)
+	var mat := StandardMaterial3D.new()
+	if objective_owner == 0:
+		mat.albedo_color = Color(0.72, 0.72, 0.72)
+	elif objective_owner == 1:
+		mat.albedo_color = Color(0.95, 0.35, 0.35)
+	else:
+		mat.albedo_color = Color(0.80, 0.40, 0.85)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_objective_marker.material_override = mat
+
+## Nombre legible del duenio del objetivo.
+func get_objective_owner_name() -> String:
+	if objective_owner == 1:
+		return "Jugador 1"
+	if objective_owner == 2:
+		return "Jugador 2"
+	return "Neutral"
 
 func set_elevation_level(level: int) -> void:
 	elevation = maxi(0, level)

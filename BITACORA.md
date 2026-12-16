@@ -358,3 +358,21 @@ Soundwave(1) -> Optimus(2) -> Grimlock(2) -> Megatron(3) -> Bumblebee(3) -> Star
 Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio, exactamente como la pista de Timeline del manual.
 
 **Nota:** se mantiene la regla prototipo de "+1 al terminar si no se pago TL" (Advance=0 TL) para que las fichas nunca se queden quietas; al pagar TL de arma/Dash no se suma extra (meta `tl_start`).
+
+---
+
+## Entrada 017 - 2026-12-16 | Escenario Sleeping Leviathan: objetivos, VP y victoria
+
+**Reglas aplicadas** (manual 14 + ficha del escenario `IdeaBase/Scenarios/Sleeping_Leviathan.md`):
+- 4 objetivos neutrales: **5/5/8/8 VP**, puntuados **al final de cada fase** para su duenio.
+- Disputa (14.4): una unidad disputa al **terminar su activacion** sobre o adyacente a un objetivo; gana quien tenga mas unidades propias en esas posiciones (neutral -> pasa a su control; objetivo del rival -> vuelve a neutral; empate -> sin cambios; el control se mantiene sin necesidad de quedarse).
+- VP por derrotar unidad enemiga: valor de su carta (`vp_value`).
+- Victoria: mas VP al acabar la Fase 2; empate -> ultimo jugador en actuar.
+
+**Implementado:**
+- `hex_tile.gd`: `setup_objective(vp)`, `set_objective_owner(owner)`, marcador visual (poste hexagonal: gris neutral / rojo J1 / morado J2, flotando sobre la plataforma de elevacion).
+- `game_state.gd`: `objective_tiles` + `setup_objectives()`, `resolve_objective_disputes(unit)` (conteo por duenio via distancia axial), `_score_objectives_at_phase_end()` enganchado en `advance_timeline_space()` al dar vuelta de fase (puntua antes de cambiar de fase, incluida la Fase 2 final).
+- `battle_scene.gd`: 4 objetivos montados en `_apply_demo_terrain` (H08 y G08 = 5 VP en la loma; **I08 = 8 VP en la cima**; H09 = 8 VP exterior); disputas al terminar activacion; VP por muerte de unidad; conexiones `vp_changed` / `game_ended_signal`.
+- `battle_ui_controller.gd`: contador **"VP: X - Y"** en la barra superior (refresco en cada cambio) y pantalla de victoria (`show_victory`) con ganador, marcador y boton "Volver al menu".
+
+**Pendiente del escenario (siguientes nucleos):** Garrisons (7 por jugador: 2 VP al derrotar enemigo, 2 VP al rescatar aliado por 2 TL, bloquean movimiento/LoS y provocan Engagement), Energy (2 fichas), mejoras boca abajo (9) y mazos de Tactics + mano de 3 cartas.

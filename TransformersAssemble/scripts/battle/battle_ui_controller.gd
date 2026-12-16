@@ -3,6 +3,7 @@ extends RefCounted
 ## UI helper for battle scene (incremental extraction).
 
 var _scene: Node = null
+var _title_label: Label
 var _controls_label: Label
 var _status_label: Label
 var _mode_label: Label
@@ -24,6 +25,7 @@ const TIMELINE_HUD_SPACES: int = 10
 func setup(scene: Node) -> void:
 	_scene = scene
 	_controls_label = scene.get_node("%ControlsLabel")
+	_title_label = scene.get_node("%TitleLabel")
 	_status_label = scene.get_node("%StatusLabel")
 	_mode_label = scene.get_node("%ModeLabel")
 	_tile_info_label = scene.get_node("%TileInfoLabel")
@@ -162,6 +164,46 @@ func update_turn_ui(next_unit) -> void:
 		]
 	else:
 		_mode_label.text = "Turno: Esperando unidades..."
+
+## Contador de VP siempre visible en la barra superior.
+func update_vp_display() -> void:
+	if _title_label == null:
+		return
+	_title_label.text = "TACTICAL BOARD   |   VP: %d - %d" % [GameState.vp_player_1, GameState.vp_player_2]
+
+## Pantalla de victoria: mas VP al final de la Fase 2 (empate -> ultimo en actuar).
+func show_victory(winner: int, vp1: int, vp2: int) -> void:
+	if _ui_root == null:
+		return
+	if _ui_root.get_node_or_null("VictoryPanel") != null:
+		return
+	var panel := PanelContainer.new()
+	panel.name = "VictoryPanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.custom_minimum_size = Vector2(480, 230)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	var title := Label.new()
+	title.text = "FIN DE LA PARTIDA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	vbox.add_child(title)
+	var result := Label.new()
+	result.text = "Gana el Jugador %d\nVP: %d - %d" % [winner, vp1, vp2]
+	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(result)
+	var button := Button.new()
+	button.text = "Volver al menu"
+	button.custom_minimum_size = Vector2(220, 44)
+	button.pressed.connect(func():
+		_scene.get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	)
+	vbox.add_child(button)
+	panel.add_child(vbox)
+	_ui_root.add_child(panel)
 
 # --- Timeline HUD (10 espacios con fichas por facción) ---
 

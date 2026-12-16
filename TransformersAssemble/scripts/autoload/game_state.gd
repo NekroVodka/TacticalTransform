@@ -28,6 +28,8 @@ var _game_ended: bool = false
 # Unidades que ya activaron en el espacio actual del puntero (se limpia al
 # avanzar de espacio). Marca por espacio, no por unidad.
 var _units_acted_in_space: Array[Unit] = []
+# Objetivos de escenario (HexTiles) y su duenio (regla GA 14.4).
+var objective_tiles: Array[HexTile] = []
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -44,6 +46,10 @@ func reset_for_new_battle() -> void:
 	game_log.clear()
 	_game_ended = false
 	_units_acted_in_space.clear()
+	for tile in objective_tiles:
+		if is_instance_valid(tile):
+			tile.set_objective_owner(0)
+	objective_tiles.clear()
 	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
 # --- Registro de unidades ---
@@ -178,6 +184,8 @@ func advance_timeline_space() -> void:
 	current_timeline_space += 1
 	if current_timeline_space > TIMELINE_SPACES_PER_PHASE:
 		current_timeline_space = 1
+		# Fin de fase: puntuar objetivos controlados de la fase que termina.
+		_score_objectives_at_phase_end()
 		phase += 1
 		if phase > TOTAL_PHASES:
 			phase = TOTAL_PHASES
@@ -266,6 +274,79 @@ func _advance_pointer_past_cleared_spaces() -> void:
 		advance_timeline_space()
 		guard += 1
 
+
+# --- Objetivos de escenario (regla GA 14.4) ---
+
+## Registra los objetivos del escenario (llamado por BattleScene al montar).
+func setup_objectives(tiles: Array[HexTile]) -> void:
+	objective_tiles.clear()
+	for t in tiles:
+		if t != null and is_instance_valid(t):
+			t.set_objective_owner(0)
+			objective_tiles.append(t)
+	add_log("Escenario: %d objetivos neutrales colocados." % objective_tiles.size())
+
+## Distancia hex axial entre dos coordenadas (misma formula que combat_system).
+func _axial_distance(a: Vector2i, b: Vector2i) -> int:
+	var dq := a.x - b.x
+	var dr := a.y - b.y
+	return maxi(absi(dq), maxi(absi(dr), absi(dq + dr)))
+
+## Resuelve la disputa de objetivos sobre los que la unidad actuante esta
+## (encima o adyacente) al terminar su activacion. Regla GA 14.4: gana quien
+## tenga mas unidades propias en esas posiciones; un objetivo neutral pasa a
+## su control, y uno del rival disputado con exito vuelve a neutral.
+func resolve_objective_disputes(unit: Unit) -> void:
+	if unit == null or unit.current_tile == null:
+		return
+	for tile in objective_tiles:
+		if tile == null or not is_instance_valid(tile):
+			continue
+		if not tile.is_target:
+			continue
+		if _axial_distance(unit.current_tile.axial_coordinates, tile.axial_coordinates) > 1:
+			continue
+		var p1 := 0
+		var p2 := 0
+		for u in units:
+			if not is_instance_valid(u) or u.current_tile == null:
+				continue
+			if _axial_distance(u.current_tile.axial_coordinates, tile.axial_coordinates) > 1:
+				continue
+			if u.owner_player_id == 1:
+				p1 += 1
+			else:
+				p2 += 1
+		var winner := 0
+		if p1 > p2:
+			winner = 1
+		elif p2 > p1:
+			winner = 2
+		if winner == 0:
+			continue  # empate: sin cambios
+		if tile.objective_owner == winner:
+			continue  # ya lo controla
+		if tile.objective_owner == 0:
+			tile.set_objective_owner(winner)
+			add_log("Objetivo %s: controlado por Jugador %d (%d-%d)." % [tile.tile_id, winner, p1, p2])
+		else:
+			var previous: int = tile.objective_owner
+			tile.set_objective_owner(0)
+			add_log("Objetivo %s: disputa ganada por Jugador %d, control de Jugador %d eliminado (%d-%d)." % [
+				tile.tile_id, winner, previous, p1, p2
+			])
+
+## Sleeping Leviathan: al final de cada fase, cada objetivo controlado puntua
+## su valor (5/5/8/8 VP) para su duenio.
+func _score_objectives_at_phase_end() -> void:
+	for tile in objective_tiles:
+		if tile == null or not is_instance_valid(tile):
+			continue
+		if tile.is_target and tile.objective_owner != 0:
+			add_vp(tile.objective_owner, tile.objective_vp)
+			add_log("Fase terminada: objetivo %s puntua %d VP para Jugador %d." % [
+				tile.tile_id, tile.objective_vp, tile.objective_owner
+			])
 
 # --- Puntos de victoria ---
 

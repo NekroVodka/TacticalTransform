@@ -158,6 +158,8 @@ func _connect_signals() -> void:
 	GameState.activation_ended.connect(_on_game_state_activation_ended)
 	GameState.timeline_space_changed.connect(_on_timeline_space_changed)
 	GameState.phase_changed.connect(_on_phase_changed)
+	GameState.vp_changed.connect(_on_vp_changed)
+	GameState.game_ended_signal.connect(_on_game_ended)
 
 func _init_combat_system() -> void:
 	combat_system = CombatSystem.new()
@@ -329,6 +331,8 @@ func _on_game_state_unit_activated(p_unit: Unit) -> void:
 	_refresh_hud()
 
 func _on_game_state_activation_ended(p_unit: Unit) -> void:
+	# Regla GA 14.4: resolver disputas de objetivos al terminar la activacion.
+	GameState.resolve_objective_disputes(p_unit)
 	# Turn transition delegated to turn_controller (step 5.4).
 	turn_controller.on_activation_ended(p_unit)
 	equipped_weapon = null
@@ -341,6 +345,13 @@ func _on_timeline_space_changed(space: int, phase: int) -> void:
 
 func _on_phase_changed(phase: int) -> void:
 	status_label.text = "Phase %d iniciada" % phase
+
+func _on_vp_changed(_player_id: int, _vp: int) -> void:
+	_refresh_hud()
+
+func _on_game_ended(winner: int) -> void:
+	if ui_controller:
+		ui_controller.show_victory(winner, GameState.vp_player_1, GameState.vp_player_2)
 
 # --- Selección de tile ---
 
@@ -438,6 +449,7 @@ func _finish_move() -> void:
 
 func _refresh_hud() -> void:
 	ui_controller.update_timeline_hud(active_unit)
+	ui_controller.update_vp_display()
 	ui_controller.update_combat_log()
 	_update_actions_hud_text()
 
@@ -541,6 +553,10 @@ func _on_unit_defeated_from_combat(unit: Unit) -> void:
 		_deselect_unit()
 	units.erase(unit)
 	GameState.unregister_unit(unit)
+	# VP por derrotar unidad enemiga (valor de su carta, regla GA 14.2)
+	var opponent := 2 if unit.owner_player_id == 1 else 1
+	var vp: int = unit.unit_data.vp_value if unit.unit_data else 0
+	GameState.add_vp(opponent, vp)
 	# Eliminar el nodo de la unidad muerta del tablero
 	unit.queue_free()
 
@@ -613,8 +629,23 @@ func _apply_demo_terrain() -> void:
 		peak.set_terrain(TerrainTypes.TerrainType.ELEVATED)
 		peak.set_elevation_level(2)
 
-	var objective := hex_grid.get_tile("I08")
-	if objective:
-		objective.is_target = true
-		objective.set_base_state(HexTile.TileState.OBJECTIVE)
-		objective.set_tile_state(HexTile.TileState.OBJECTIVE)
+	# Escenario Sleeping Leviathan: 4 objetivos neutrales (Secure Key Positions).
+	# Valores de la ficha: objetivos 1-2 = 5 VP, objetivos 3-4 = 8 VP al final de cada fase.
+	var obj_h08 := hex_grid.get_tile("H08")
+	var obj_g08 := hex_grid.get_tile("G08")
+	var obj_i08 := hex_grid.get_tile("I08")
+	var obj_h09 := hex_grid.get_tile("H09")
+	var objective_list: Array[HexTile] = []
+	if obj_h08:
+		obj_h08.setup_objective(5)
+		objective_list.append(obj_h08)
+	if obj_g08:
+		obj_g08.setup_objective(5)
+		objective_list.append(obj_g08)
+	if obj_i08:
+		obj_i08.setup_objective(8)
+		objective_list.append(obj_i08)
+	if obj_h09:
+		obj_h09.setup_objective(8)
+		objective_list.append(obj_h09)
+	GameState.setup_objectives(objective_list)
