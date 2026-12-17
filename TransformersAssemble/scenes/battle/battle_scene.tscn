@@ -243,18 +243,43 @@ bbcode_enabled = true
 text = "VP y objetivos..."
 fit_content = true
 
-[node name="CardsPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204023]
+[node name="CardsPanel" type="PanelContainer" parent="UI" unique_id=175204023]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(0, 160)
-layout_mode = 2
+custom_minimum_size = Vector2(640, 500)
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -260.0
+offset_right = 320.0
+offset_bottom = 240.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="CardsLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/CardsPanel" unique_id=175204024]
+[node name="CardsVBox" type="VBoxContainer" parent="UI/CardsPanel" unique_id=175204025]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CardsTitle" type="Label" parent="UI/CardsPanel/CardsVBox" unique_id=175204026]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Glosario de cartas"
+horizontal_alignment = 1
+
+[node name="CardsLabel" type="RichTextLabel" parent="UI/CardsPanel/CardsVBox" unique_id=175204024]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 bbcode_enabled = true
 text = "Glosario de cartas..."
 scroll_active = true
+
+[node name="CardsCloseButton" type="Button" parent="UI/CardsPanel/CardsVBox" unique_id=175204027]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cerrar"
 
 [node name="TimelinePanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204001]
 unique_name_in_owner = true

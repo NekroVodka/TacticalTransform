@@ -190,8 +190,10 @@ func play_card_from_hand(index: int) -> void:
 		return
 	if _apply_card_effect(card):
 		GameState.note_card_played(player_id, card)
-		status_label.text = "%s usa %s." % [_actor_name(active_unit), card.display_name]
-		ErrorLogger.log("[Cards] %s usa %s." % [_actor_name(active_unit), card.effect_text])
+		# Regla del proyecto: TODAS las cartas son de un solo uso -> salen de la mano.
+		hand.remove_at(index)
+		status_label.text = "%s usa %s (carta gastada)." % [_actor_name(active_unit), card.display_name]
+		ErrorLogger.log("[Cards] %s usa %s (carta gastada)." % [_actor_name(active_unit), card.effect_text])
 		_refresh_hud()
 
 ## Aplica el efecto de una carta Command sobre la unidad activa.

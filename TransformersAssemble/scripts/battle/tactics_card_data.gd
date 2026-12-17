@@ -4,12 +4,11 @@ class_name TacticsCardData
 ## Carta de táctica. Datos de `IdeaBase/RefTacticsCards/TACTICS_CARDS_IA.md`
 ## (15 cartas; efectos conservados en inglés tal cual vienen en la fuente).
 ##
-## MODELO DE CARTAS (regla del proyecto, del usuario):
-## - Command y Response: GRATIS (0 TL) y SIN límite de usos -> no salen de la mano.
-## - Attack: coste de TL impreso + UN SOLO uso (se añadirán cuando lleguen sus
-##   datos: Epic Shot / War Edge / Claiming Vengeance, ahora solo como imagen).
-## Nota: el manual limita a 1 carta por activación; el prototipo sigue la regla
-## del usuario para Command/Response (documentado en BITACORA.md).
+## MODELO DE CARTAS (regla del proyecto, corregida por el usuario):
+## - TODAS las cartas son de UN SOLO uso: al jugarlas salen de la mano.
+## - Command y Response: coste 0 TL.
+## - Attack: coste de TL impreso + un solo uso (pendientes de datos:
+##   Epic Shot / War Edge / Claiming Vengeance, ahora solo como imagen).
 ##
 ## effect_kind (máquina) para las Command implementadas:
 ##   repair / upgrade_shield / upgrade_speed / upgrade_strength / energy

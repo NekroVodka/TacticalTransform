@@ -25,6 +25,7 @@ var _hand_info_label: RichTextLabel
 var _cards_button: Button
 var _cards_panel: PanelContainer
 var _cards_label: RichTextLabel
+var _cards_close_button: Button
 # Unidad activa de la última refrescada (para el hover de cartas).
 var _last_active_unit = null
 var _timeline_space_boxes := []
@@ -54,6 +55,9 @@ func setup(scene: Node) -> void:
 	_cards_button = scene.get_node("%CardsButton")
 	_cards_panel = scene.get_node("%CardsPanel")
 	_cards_label = scene.get_node("%CardsLabel")
+	_cards_close_button = scene.get_node("%CardsCloseButton")
+	if _cards_close_button != null:
+		_cards_close_button.pressed.connect(toggle_cards_glossary)
 	_build_hand_buttons()
 
 func setup_initial_ui() -> void:

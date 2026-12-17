@@ -503,3 +503,14 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - **Hover en carta de la mano** → panel bajo los botones con el efecto completo (nombre, tipo Command/Response, texto original de la carta, notas de "pendiente D-2/D-3" o "requiere 3+ rescates"), igual que al pasar el ratón por una unidad.
 - **Botón "Cartas"** en la barra superior → abre/cierra un **glosario** con las 12 cartas conocidas y su efecto.
 - Pendiente reconocido: la HUD general es poco intuitiva → revisión de layout/accesibilidad como núcleo propio cuando cierre D-2.
+
+---
+
+## Entrada 025 - 2026-12-17 | Corrección: cartas de UN uso + glosario flotante
+
+**Feedback del usuario:** 1) las cartas NO se gastaban (deben gastarse al usarse: todas son de un solo uso); 2) el glosario se abría con menos de 12 cartas y además tapaba/quitaba el resto de botones.
+
+**Correcciones aplicadas:**
+1. **Cartas de un solo uso** (regla corregida por el usuario): `play_card_from_hand` hace `hand.remove_at(index)` tras aplicar el efecto. Command/Response siguen siendo gratis (0 TL); la restricción de uso único aplica a todas. Las respuestas y Ghost Step/Armor Shatter (aún no jugables) NO se consumen hasta que se implementen.
+2. **Modelo actualizado** en `tactics_card_data.gd` (todas de un uso; Command/Response 0 TL; Attack con coste TL pendiente de datos).
+3. **Glosario como ventana flotante**: `CardsPanel` sale del `RootVBox` (su altura fija rompía la cadena de paneles y empujaba la barra de botones fuera de pantalla) y pasa a ser un overlay centrado de 640x500 sobre el `CanvasLayer` UI, con título, lista con scroll y botón "Cerrar". La barra superior y el resto del HUD ya no se ven afectados.
