@@ -466,3 +466,25 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - `hex_tile.gd`: nuevo estado `RESCUE` (color cian) en el enum y en `state_colors`.
 - `battle_scene.gd`: `_show_movement_range` resalta en cian los Garrisons ALIADOS adyacentes; HUD de acciones anade "Rescate (clic en Garrison, 2 TL)" cuando esta disponible.
 - `battle_movement_controller.gd`: los tiles con Garrison ya no son destino de movimiento (evita apilar unidad sobre garrison); pasar por ALIADOS sigue permitido, por ENEMIGOS no.
+
+---
+
+## Entrada 023 - 2026-12-17 | Tactics Cards, parte 1: mazos, mano y Commands (Grupo D)
+
+**Modelo de cartas (regla del proyecto, del usuario):**
+- **Command y Response: gratis (0 TL) y sin límite de usos** — no salen de la mano.
+- **Attack: coste TL + un solo uso** — pendientes de datos (Epic Shot, War Edge y Claiming Vengeance solo existen como imagen; no se pudieron leer por OCR en este entorno).
+- Nota: el manual limita a 1 carta por activación; el prototipo sigue la regla del proyecto para Command/Response.
+
+**Datos usados:** las 12 cartas NO signature de `RefTacticsCards/TACTICS_CARDS_IA.md` (las 3 signature requieren unidades que no están en la build 1.0).
+
+**Implementado:**
+- NUEVO `scripts/battle/tactics_card_data.gd` (`TacticsCardData` + base de datos de las 12 cartas con tipo, ventana de respuesta, efecto y texto original; Hero's Might con condición de 3+ rescates).
+- `game_state.gd`: `setup_decks()` (9 por jugador: 6 de la lista del escenario + 3 del pool), robo inicial de 3, `draw_cards()` con mano máx. 3, `get_hand`, `register_rescue/get_rescues`, recarga a 3 al terminar la Phase 1 (regla GA), limpieza en reset.
+- `battle_scene.gd`: `play_card_from_hand(index)` + `_apply_card_effect(card)` — jugables: Renewed Power/Armor Upgrade/Thrust Boosters (mejoras), Field Engineers (repara 4), Hero's Might (+2 Energy con 3+ rescates). Respuestas y Ghost Step/Armor Shatter muestran aviso "pendiente D-2/D-3". Rescate registra contador.
+- `battle_ui_controller.gd`: panel de mano con botones clicables (tooltip con el efecto original) — se refresca en cada activación/evento.
+- `battle_scene.tscn`: `HandPanel` + `HandBox` entre el área de juego y los objetivos.
+
+**Pendiente (núcleos siguientes):**
+- **D-2**: ventanas de respuesta en combate ([Before/After Attack Roll], [After Combat Damage]) con el orden de ataque del documento de simulación + Ghost Step con selector de destino.
+- **D-3**: cartas Attack (coste TL, un uso) cuando lleguen sus datos + estados (Fracture/Slow/Disarm).

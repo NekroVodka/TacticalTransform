@@ -18,6 +18,7 @@ var _actions_label: Label
 var _timeline_bar: HBoxContainer
 var _combat_log_label: RichTextLabel
 var _objectives_label: RichTextLabel
+var _hand_box: HBoxContainer
 var _timeline_space_boxes := []
 var _timeline_built := false
 
@@ -40,6 +41,7 @@ func setup(scene: Node) -> void:
 	_timeline_bar = scene.get_node("%TimelineBar")
 	_combat_log_label = scene.get_node("%CombatLogLabel")
 	_objectives_label = scene.get_node("%ObjectivesLabel")
+	_hand_box = scene.get_node("%HandBox")
 
 func setup_initial_ui() -> void:
 	_controls_label.text = "LMB: select/move/attack/rescue | Space: Dash (2 TL) | T: Energize (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
@@ -192,6 +194,32 @@ func update_vp_display() -> void:
 	if _title_label == null:
 		return
 	_title_label.text = "TACTICAL BOARD   |   VP: %d - %d" % [GameState.vp_player_1, GameState.vp_player_2]
+
+## Mano del jugador activo: cartas clicables (Command/Response gratis y sin
+## límite de usos; el tooltip muestra el efecto original de la carta).
+func refresh_hand(active_unit) -> void:
+	if _hand_box == null:
+		return
+	for child in _hand_box.get_children():
+		child.queue_free()
+	if active_unit == null:
+		return
+	var player_id = active_unit.owner_player_id
+	var hand = GameState.get_hand(player_id)
+	var title := Label.new()
+	title.text = "Mano J%d:" % player_id
+	title.add_theme_font_size_override("font_size", 14)
+	_hand_box.add_child(title)
+	for i in range(hand.size()):
+		var card = hand[i]
+		if card == null:
+			continue
+		var button := Button.new()
+		button.text = card.get_short_text()
+		button.custom_minimum_size = Vector2(235, 34)
+		button.tooltip_text = card.effect_text
+		button.pressed.connect(func(): _scene.play_card_from_hand(i))
+		_hand_box.add_child(button)
 
 ## Panel de objetivos siempre visible: VP de ambos jugadores + estado de cada
 ## objetivo (fichas de color por duenio: J1 rojo, J2 morado, neutro gris).

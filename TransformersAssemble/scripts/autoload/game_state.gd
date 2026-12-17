@@ -34,6 +34,17 @@ var objective_tiles: Array[HexTile] = []
 var garrisons: Array[Garrison] = []
 # Fichas de mapa: mejoras boca abajo y Energy (reglas GA Upgrades/Energy).
 var map_tokens: Array[MapToken] = []
+# --- Tactics Cards (Grupo D) ---
+# Modelo del proyecto (del usuario): Command/Response gratis y sin límite de
+# usos (no salen de la mano); Attack = coste TL + un solo uso (pendientes de
+# datos). Mano máxima 3; robo de 3 al inicio y recarga a 3 al acabar la Phase 1.
+const HAND_MAX: int = 3
+var deck_p1: Array = []   # card_ids
+var deck_p2: Array = []
+var hand_p1: Array = []   # TacticsCardData
+var hand_p2: Array = []
+var _rescues_p1: int = 0
+var _rescues_p2: int = 0
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -62,6 +73,12 @@ func reset_for_new_battle() -> void:
 		if is_instance_valid(token):
 			token.queue_free()
 	map_tokens.clear()
+	deck_p1.clear()
+	deck_p2.clear()
+	hand_p1.clear()
+	hand_p2.clear()
+	_rescues_p1 = 0
+	_rescues_p2 = 0
 	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
 # --- Registro de unidades ---
@@ -116,6 +133,55 @@ func get_token_on_tile(tile) -> MapToken:
 		if is_instance_valid(token) and token.current_tile == tile:
 			return token
 	return null
+
+## --- Mazos y mano de Tactics ---
+
+## Mazos del escenario Sleeping Leviathan: 9 cartas por jugador.
+## Solo cartas NO signature (las 3 de unidades específicas no están en la
+## build 1.0). Listas del escenario completadas con cartas del pool de 12.
+## Las Attack cards (coste TL, un uso) se añadirán cuando lleguen sus datos.
+func setup_decks() -> void:
+	deck_p1 = ["thrust_boosters", "heros_might", "field_engineers", "armor_shatter", "quick_block", "breaking_blow", "limiter_release", "strikethrough", "ghost_step"]
+	deck_p2 = ["renewed_power", "armor_upgrade", "neutralize", "limiter_release", "strikethrough", "ghost_step", "field_engineers", "thrust_boosters", "quick_block"]
+	hand_p1.clear()
+	hand_p2.clear()
+	deck_p1.shuffle()
+	deck_p2.shuffle()
+	draw_cards(1, HAND_MAX)
+	draw_cards(2, HAND_MAX)
+	add_log("Mazos listos: %d cartas por jugador, mano inicial de %d." % [deck_p1.size(), HAND_MAX])
+
+## Roba hasta llenar la mano (máx HAND_MAX) o agotar el mazo. Devuelve cuántas.
+func draw_cards(player_id: int, count: int) -> int:
+	var hand = hand_p1 if player_id == 1 else hand_p2
+	var deck = deck_p1 if player_id == 1 else deck_p2
+	var drawn := 0
+	while drawn < count and deck.size() > 0 and hand.size() < HAND_MAX:
+		var card_id: String = deck.pop_front()
+		var card = TacticsCardData.get_card(card_id)
+		if card != null:
+			hand.append(card)
+			drawn += 1
+	if drawn > 0:
+		add_log("Jugador %d roba %d carta(s). Mano: %d." % [player_id, drawn, hand.size()])
+	return drawn
+
+## Mano del jugador (referencia viva: jugar no consume Command/Response).
+func get_hand(player_id: int) -> Array:
+	return hand_p1 if player_id == 1 else hand_p2
+
+func note_card_played(player_id: int, card) -> void:
+	add_log("Jugador %d usa %s." % [player_id, card.display_name])
+
+## Rescates logrados por jugador (condición de Hero's Might).
+func register_rescue(player_id: int) -> void:
+	if player_id == 1:
+		_rescues_p1 += 1
+	else:
+		_rescues_p2 += 1
+
+func get_rescues(player_id: int) -> int:
+	return _rescues_p1 if player_id == 1 else _rescues_p2
 
 # --- Limpieza de referencias muertas ---
 
@@ -234,6 +300,10 @@ func advance_timeline_space() -> void:
 		current_timeline_space = 1
 		# Fin de fase: puntuar objetivos controlados de la fase que termina.
 		_score_objectives_at_phase_end()
+		# Regla GA: al terminar la Phase 1 cada jugador roba hasta tener 3 cartas.
+		if phase == 1:
+			draw_cards(1, HAND_MAX)
+			draw_cards(2, HAND_MAX)
 		phase += 1
 		if phase > TOTAL_PHASES:
 			phase = TOTAL_PHASES

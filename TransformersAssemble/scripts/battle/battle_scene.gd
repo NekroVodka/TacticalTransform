@@ -141,6 +141,7 @@ func _try_rescue_garrison(garrison) -> bool:
 		status_label.text = "Para rescatar, %s debe estar ADYACENTE al Garrison." % _actor_name(active_unit)
 		return true
 	var rescuer := active_unit
+	GameState.register_rescue(rescuer.owner_player_id)
 	GameState.pay_timeline_cost(rescuer, 2)
 	GameState.add_vp(rescuer.owner_player_id, 2)
 	status_label.text = "%s rescata un Garrison (+2 VP)." % _actor_name(rescuer)
@@ -163,6 +164,64 @@ func _actor_name(actor) -> String:
 		var any_name: String = actor_display
 		return any_name
 	return "?"
+
+## --- Tactics Cards (Grupo D) ---
+## Juega una carta de la mano del jugador activo.
+## Modelo del proyecto: Command/Response GRATIS y sin límite de usos (no salen
+## de la mano). Las Attack (coste TL, un uso) llegarán con sus datos.
+func play_card_from_hand(index: int) -> void:
+	if active_unit == null:
+		return
+	var player_id := active_unit.owner_player_id
+	var hand = GameState.get_hand(player_id)
+	if index < 0 or index >= hand.size():
+		return
+	var card = hand[index]
+	if card == null:
+		return
+	if card.effect_type == "response":
+		status_label.text = "%s: las respuestas se jugaran en las ventanas de combate (nucleo D-2)." % card.display_name
+		return
+	if card.effect_kind == "move" or card.effect_kind == "fracture":
+		# Ghost Step (selector de destino) y Armor Shatter (estados) -> D-2/D-3
+		status_label.text = "%s: efecto pendiente de implementar (%s)." % [card.display_name, card.effect_kind]
+		ErrorLogger.log("[Cards] %s pendiente: %s." % [card.display_name, card.effect_text])
+		return
+	if _apply_card_effect(card):
+		GameState.note_card_played(player_id, card)
+		status_label.text = "%s usa %s." % [_actor_name(active_unit), card.display_name]
+		ErrorLogger.log("[Cards] %s usa %s." % [_actor_name(active_unit), card.effect_text])
+		_refresh_hud()
+
+## Aplica el efecto de una carta Command sobre la unidad activa.
+func _apply_card_effect(card) -> bool:
+	var unit = active_unit
+	if unit == null or unit.unit_data == null:
+		return false
+	match card.effect_kind:
+		"repair":
+			var healed := mini(card.amount, unit.unit_data.hp_max - unit.hp)
+			unit.hp += healed
+			return true
+		"upgrade_shield":
+			unit.shield_upgrades += 1
+			unit.shields_active += 1
+			return true
+		"upgrade_speed":
+			unit.speed_upgrades += 1
+			return true
+		"upgrade_strength":
+			unit.strength_upgrades += 1
+			return true
+		"energy":
+			if GameState.get_rescues(unit.owner_player_id) < card.condition_rescues:
+				status_label.text = "%s necesita %d+ Guarniciones rescatadas (tienes %d)." % [
+					card.display_name, card.condition_rescues, GameState.get_rescues(unit.owner_player_id)
+				]
+				return false
+			unit.energy += card.amount
+			return true
+	return false
 
 func _ready() -> void:
 	ui_controller = BattleUIControllerScript.new()
@@ -262,6 +321,9 @@ func _initialize_board_state() -> void:
 
 	# Mejoras (9, boca abajo) y Energy (2) del escenario
 	_spawn_map_tokens()
+
+	# Mazos de Tactics (robo inicial de 3 por jugador)
+	GameState.setup_decks()
 
 	# Enfocar cámara en el centro del tablero
 	tactical_camera.focus_on(Vector3.ZERO, true)
@@ -568,6 +630,7 @@ func _finish_move() -> void:
 func _refresh_hud() -> void:
 	ui_controller.update_timeline_hud(active_unit)
 	ui_controller.update_vp_display()
+	ui_controller.refresh_hand(active_unit)
 	ui_controller.update_objectives_hud()
 	ui_controller.update_combat_log()
 	_update_actions_hud_text()
