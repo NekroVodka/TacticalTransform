@@ -514,3 +514,14 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 1. **Cartas de un solo uso** (regla corregida por el usuario): `play_card_from_hand` hace `hand.remove_at(index)` tras aplicar el efecto. Command/Response siguen siendo gratis (0 TL); la restricción de uso único aplica a todas. Las respuestas y Ghost Step/Armor Shatter (aún no jugables) NO se consumen hasta que se implementen.
 2. **Modelo actualizado** en `tactics_card_data.gd` (todas de un uso; Command/Response 0 TL; Attack con coste TL pendiente de datos).
 3. **Glosario como ventana flotante**: `CardsPanel` sale del `RootVBox` (su altura fija rompía la cadena de paneles y empujaba la barra de botones fuera de pantalla) y pasa a ser un overlay centrado de 640x500 sobre el `CanvasLayer` UI, con título, lista con scroll y botón "Cerrar". La barra superior y el resto del HUD ya no se ven afectados.
+
+---
+
+## Entrada 026 - 2026-12-17 | Fix de warnings de carga + contador VP de la barra
+
+**Errores reportados por el usuario al abrir (el juego funcionaba, pero había que limpiarlos):**
+1. `hex_tile.gd:304` SHADOWED_VARIABLE_BASE_CLASS: el parámetro `owner` de `set_objective_owner()` sombreaba la propiedad `owner` de Node -> renombrado a `new_owner`.
+2. `tactics_card_data.gd:51` SHADOWED_VARIABLE: el parámetro `card_id` de `get_card()` sombreaba el `@export var card_id` de la clase -> renombrado a `p_card_id` (convención p_ del proyecto).
+3. `battle_ui_controller.gd:39` Node not found `%TitleLabel`: al nodo le faltaba `unique_name_in_owner = true` en la escena. El guard silenció el error, así que **el contador de VP de la barra superior nunca llegó a mostrarse** (se veía el texto estático). Con el fix, la barra muestra "TACTICAL BOARD | VP: X - Y".
+
+**Estado:** proyecto sin warnings ni errores de carga en Godot 4.7. Rama `fix/battle-integration` al día.
