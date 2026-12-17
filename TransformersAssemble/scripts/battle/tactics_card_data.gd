@@ -48,8 +48,9 @@ func get_short_text() -> String:
 
 ## Base de datos: las 12 cartas NO signature de la referencia (las 3 restantes
 ## son de unidades específicas que no están en la build 1.0 del prototipo).
-static func get_card(card_id: String) -> TacticsCardData:
-	return build_database().get(card_id, null)
+## (El parámetro no se llama "card_id": sombrearía la propiedad exportada.)
+static func get_card(p_card_id: String) -> TacticsCardData:
+	return build_database().get(p_card_id, null)
 
 static func build_database() -> Dictionary:
 	var cards := {}

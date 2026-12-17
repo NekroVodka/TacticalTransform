@@ -301,8 +301,9 @@ func setup_objective(vp: int) -> void:
 	_refresh_objective_marker()
 
 ## Cambia el duenio del objetivo (0 neutral, 1, 2) y refresca el marcador.
-func set_objective_owner(owner: int) -> void:
-	objective_owner = owner
+## (El parámetro no se llama "owner": sombrearía la propiedad de Node.)
+func set_objective_owner(new_owner: int) -> void:
+	objective_owner = new_owner
 	_refresh_objective_marker()
 
 ## Poste de color sobre la plataforma: gris neutral, rojo J1, morado J2.
