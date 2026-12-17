@@ -260,6 +260,9 @@ func _initialize_board_state() -> void:
 	# Garrisons del escenario (7 por jugador, regla GA 14.3)
 	_spawn_garrisons()
 
+	# Mejoras (9, boca abajo) y Energy (2) del escenario
+	_spawn_map_tokens()
+
 	# Enfocar cámara en el centro del tablero
 	tactical_camera.focus_on(Vector3.ZERO, true)
 	tactical_camera.set_zoom(24.0)
@@ -307,12 +310,38 @@ func _spawn_garrison(p_owner: int, p_tile: HexTile) -> void:
 	garrison.setup(p_owner, p_tile)
 	GameState.register_garrison(garrison)
 
+## Mejoras y Energy del escenario Sleeping Leviathan: 9 mejoras boca abajo
+## (tipo aleatorio al recoger) + 2 fichas de Energy. Posiciones del
+## prototipo: hexes libres de la zona centro.
+func _spawn_map_tokens() -> void:
+	var upgrade_ids := ["E08", "F06", "F07", "G05", "H05", "I09", "J08", "K07", "K08"]
+	var energy_ids := ["F05", "I05"]
+	for id in upgrade_ids:
+		var t := hex_grid.get_tile(id)
+		if t and not t.is_occupied:
+			_spawn_map_token(0, t)
+	for id in energy_ids:
+		var t := hex_grid.get_tile(id)
+		if t and not t.is_occupied:
+			_spawn_map_token(1, t)
+
+func _spawn_map_token(p_type: int, p_tile: HexTile) -> void:
+	var token := MapToken.new()
+	add_child(token)
+	token.setup(p_type, p_tile)
+	GameState.register_map_token(token)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 			# Pass / End activation (turn rules delegated to turn_controller).
 			if turn_controller.try_end_activation_pass():
+				get_viewport().set_input_as_handled()
+				return
+		elif key.keycode == KEY_T:
+			# ENERGIZE (regla GA: accion principal, 2 TL -> 1 Energy).
+			if turn_controller.try_energize():
 				get_viewport().set_input_as_handled()
 				return
 		elif key.keycode == KEY_SPACE:
@@ -392,6 +421,8 @@ func _select_unit(p_unit: Unit) -> void:
 # --- Se��ales de GameState ---
 
 func _on_game_state_unit_activated(p_unit: Unit) -> void:
+	# Regla GA: los Shields se reactivan al empezar la activacion.
+	p_unit.begin_activation()
 	# Turn setup delegated to turn_controller (step 5.4).
 	turn_controller.on_unit_activated(p_unit)
 	_equip_default_weapon()
@@ -542,7 +573,7 @@ func _update_actions_hud_text() -> void:
 		return
 	var parts := []
 	if not active_unit.has_moved:
-		parts.append("Advance")
+		parts.append("Advance (%d hex)" % (3 + active_unit.speed_upgrades))
 	# Regla GA Jumping: desde terreno elevado la unidad salta (pasa sobre
 	# enemigos a menor elevacion; +1 movimiento solo al subir sobre el inicio).
 	if active_unit.current_tile and active_unit.current_tile.elevation > 0:
@@ -550,6 +581,7 @@ func _update_actions_hud_text() -> void:
 	if not turn_controller.has_dashed:
 		parts.append("Attack")
 		parts.append("Dash (Space)")
+		parts.append("Energize (T, 2 TL)")
 	parts.append("Pass (Enter)")
 	var weapon_line := "Armas: -"
 	if active_unit != null and active_unit.unit_data != null and not active_unit.unit_data.weapons.is_empty():

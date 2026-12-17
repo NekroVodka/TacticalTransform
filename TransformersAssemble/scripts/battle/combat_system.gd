@@ -48,6 +48,8 @@ func resolve_attack(attacker: Unit, target, weapon = null) -> void:
 			dice_count = 1
 	else:
 		ErrorLogger.log("[Combat] SIN ARMA (null): usando DEFAULT_* (rango 1, TL 2, fuerza 4)")
+	# Strength Upgrades: +1 dado de ataque por mejora (regla GA, permanente)
+	dice_count += attacker.strength_upgrades
 
 	# Paso 1-2: Validar alcance y línea de visión
 	var distance := hex_distance(attacker.current_tile, target.current_tile)
@@ -96,10 +98,9 @@ func resolve_attack(attacker: Unit, target, weapon = null) -> void:
 	if critical:
 		critical_bonus = 2  # Damage +2 placeholder
 
-	# Paso 8: Calcular daño y aplicar escudos
-	var raw_damage := hits + critical_bonus
-	var shields := int(attacker.get_shields()) if attacker.has_method("get_shields") else 0
-	var damage_after_shields := maxi(0, raw_damage - shields)
+	# Paso 8: Calcular daño. Los escudos del DEFENSOR se aplican dentro de
+	# take_damage (cada escudo activo evita 1 daño y se gira; regla GA Shield).
+	var damage_after_shields := hits + critical_bonus
 
 	# Paso 9: Aplicar daño al objetivo
 	target.take_damage(damage_after_shields)

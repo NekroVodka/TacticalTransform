@@ -20,10 +20,16 @@ var owner_player_id: int = 1  # 1 o 2
 
 # --- Estado dinámico ---
 var hp: int = 0
-var shields: int = 0
 var timeline_position: int = 0
 var is_deployed: bool = false
 var current_tile: HexTile = null
+
+# --- Mejoras y Energy (reglas GA Upgrades/Energy) ---
+var shield_upgrades: int = 0    # mejoras de escudo poseidas
+var shields_active: int = 0     # escudos boca arriba (evitan 1 dano cada uno)
+var speed_upgrades: int = 0     # +N hexes en el Advance
+var strength_upgrades: int = 0  # +N dados de ataque (permanente)
+var energy: int = 0             # fichas de energia disponibles
 
 var has_moved: bool = false
 # --- Configuración visual placeholder ---
@@ -71,13 +77,44 @@ func move_to_tile(tile: HexTile) -> void:
 	unit_moved.emit(self, from_tile, tile)
 
 ## Aplica daño y emite señales. Si HP llega a 0, se derrota.
+## Los escudos activos se aplican DESPUES del daño base: cada uno evita 1
+## daño y se gira (queda desactivado hasta la siguiente activación).
 func take_damage(amount: int) -> void:
 	if amount <= 0:
 		return
+	var prevented := mini(amount, shields_active)
+	if prevented > 0:
+		shields_active -= prevented
+		amount -= prevented
+		ErrorLogger.log("%s: %d escudo(s) bloquean %d daño." % [
+			unit_data.display_name if unit_data else "?",
+			shield_upgrades, prevented
+		])
 	hp = maxi(0, hp - amount)
 	unit_damaged.emit(self, amount, hp)
 	if hp <= 0:
 		die()
+
+## Al empezar la activación: los Shields se reactivan (regla GA).
+func begin_activation() -> void:
+	shields_active = shield_upgrades
+
+## Recoge una ficha del mapa: "energy", "shield", "speed" o "strength".
+## Regla GA: solo al TERMINAR un movimiento en el hex de la ficha.
+func collect_token(result: String) -> void:
+	if result == "energy":
+		energy += 1
+	elif result == "shield":
+		shield_upgrades += 1
+		shields_active += 1  # una mejora nueva entra boca arriba
+	elif result == "speed":
+		speed_upgrades += 1
+	elif result == "strength":
+		strength_upgrades += 1
+	ErrorLogger.log("%s recoge %s (Shield %d/%d, Speed %d, Strength %d, Energy %d)." % [
+		unit_data.display_name if unit_data else "?", result,
+		shields_active, shield_upgrades, speed_upgrades, strength_upgrades, energy
+	])
 
 ## true si la unidad sigue en juego (HP > 0).
 func is_alive() -> bool:
@@ -158,13 +195,17 @@ func is_engaged_with(target: Unit) -> bool:
 ## Devuelve un resumen legible para depuración / UI.
 func get_summary() -> String:
 	var tile_id := current_tile.tile_id if current_tile else "Reserva"
-	return "[%s] Jugador %d | HP %d/%d | TL %d | Tile %s" % [
+	return "[%s] Jugador %d | HP %d/%d | TL %d | Tile %s | Escudos %d/%d | Vel %d | Fue %d | Energia %d" % [
 		unit_data.display_name if unit_data else "?",
 		owner_player_id,
 		hp,
 		unit_data.hp_max if unit_data else 0,
 		timeline_position,
-		tile_id
+		tile_id,
+		shields_active, shield_upgrades,
+		speed_upgrades,
+		strength_upgrades,
+		energy
 	]
 
 # --- Visuales placeholder ---
@@ -223,6 +264,6 @@ func select() -> void:
 func deselect() -> void:
 	pass
 
-## Devuelve la cantidad de escudos activos.
+## Devuelve la cantidad de escudos activos (boca arriba).
 func get_shields() -> int:
-	return shields
+	return shields_active

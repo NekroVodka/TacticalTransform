@@ -127,6 +127,20 @@ func try_end_activation_pass() -> bool:
 		return true
 	return false
 
+## Accion principal ENERGIZE (regla GA: 2 TL -> 1 Energy). Termina la activacion.
+func try_energize() -> bool:
+	if scene.active_unit == null or movement_controller.is_moving:
+		return false
+	var unit = scene.active_unit
+	GameState.pay_timeline_cost(unit, 2)
+	unit.energy += 1
+	var unit_name = unit.unit_data.display_name if unit.unit_data else "Unidad"
+	scene.status_label.text = "%s gana 1 Energy (Energize, 2 TL)." % unit_name
+	ErrorLogger.log("%s usa Energize: +1 Energy por 2 TL." % unit_name)
+	scene._update_unit_info(unit)
+	GameState.end_activation(unit)
+	return true
+
 ## Activa el modo Dash (tecla/botón). Muestra rango 2 en naranja.
 ## Regla GA: Dash = acción principal, 2 hex, coste TL 2. Máx. 1 por activación.
 func start_dash_mode() -> bool:

@@ -429,3 +429,26 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 3. Tactics Cards: mazo de 9 por jugador, robo de 3, jugar como accion (cartas en `IdeaBase/RefTacticsCards/`).
 4. Habilidades y estados (COMMAND/RESPONSE/ONGOING/CRITICAL + Slow/Disarm/Fracture).
 5. Modelos 3D reales (empezar por Soundwave.blend) sustituyendo los placeholder.
+
+---
+
+## Entrada 021 - 2026-12-17 | Upgrades y Energy (reglas GA)
+
+**Reglas aplicadas del manual:**
+- **Recogida**: una unidad que TERMINA una accion de movimiento en un hex con mejora o Energy la recoge inmediatamente (pasar por encima no vale). Escenario: 9 mejoras **boca abajo** (tipo aleatorio al recoger: Shield/Speed/Strength) + 2 Energy.
+- **Shield**: cada escudo ACTIVo evita 1 dano y se gira (desactivado); se reactivan al inicio de la siguiente activacion de la unidad.
+- **Speed**: +N hexes en el Advance.
+- **Strength**: +N dados de ataque permanentes.
+- **Energize**: accion principal, **2 TL -> 1 Energy**.
+
+**Implementado:**
+- NUEVO `scripts/board/map_token.gd` (`MapToken`): loseta gris (mejora oculta) o amarilla (energia), `collect()` devuelve el tipo revelado. No bloquea movimiento ni LoS.
+- `game_state.gd`: `map_tokens` + `register/unregister` + `get_token_on_tile()` + limpieza en reset.
+- `unit.gd`: `shield_upgrades/shields_active/speed_upgrades/strength_upgrades/energy`; `take_damage` aplica escudos del DEFENSOR con ciclo gastar/girar (CORRIGE bug: antes se aplicaban los escudos del ATACANTE); `begin_activation()` reactiva escudos; `collect_token()`.
+- `combat_system.gd`: dados += Strength Upgrades; los escudos ya no se restan aqui (los aplica `take_damage` del defensor).
+- `battle_movement_controller.gd`: Advance = 3 hex + Speed Upgrades; recogida de ficha en `finish_move` (Advance y Dash).
+- `battle_turn_controller.gd`: `try_energize()` (2 TL -> +1 Energy, termina activacion).
+- `battle_scene.gd`: spawn de 11 fichas (E08, F06, F07, G05, H05, I09, J08, K07, K08 = mejoras; F05, I05 = energia); tecla **T** = Energize (E estaba ocupada por la camara); `begin_activation()` al activar; HUD de acciones muestra "Advance (N hex)" y "Energize (T, 2 TL)".
+- `battle_ui_controller.gd`: tarjeta de unidad con linea "Mejoras: N Shield (M act) / Speed / Strength | Energy: K"; info de tile muestra "Contiene: Mejora (boca abajo) / Energia".
+
+**Pendiente validar en Godot 4.7.2:** 11 fichas visibles; recogida al TERMINAR movimiento (no al pasar); mejora aleatoria revelada; escudos bloquean dano y se gastan/giran; Advance mas largo con Speed; Energize con T; dados extra con Strength. Siguiente nucleo: Tactics Cards (ya con Upgrades/Energy funcionando).

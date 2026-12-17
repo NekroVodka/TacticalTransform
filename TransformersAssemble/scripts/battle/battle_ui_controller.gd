@@ -42,7 +42,7 @@ func setup(scene: Node) -> void:
 	_objectives_label = scene.get_node("%ObjectivesLabel")
 
 func setup_initial_ui() -> void:
-	_controls_label.text = "LMB: select/move/attack | Space: Dash (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
+	_controls_label.text = "LMB: select/move/attack/rescue | Space: Dash (2 TL) | T: Energize (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
 	_status_label.text = "Prototipo: mueve (1 casilla/rango) y luego ataca o pulsa Enter para pasar."
 	_mode_label.text = "Esperando activacion..."
 	_unit_info_label.text = "[b]Ninguna unidad activa[/b]"
@@ -104,6 +104,10 @@ func show_tile_info(tile, hover: bool, hex_grid) -> void:
 	var neighbors = hex_grid.get_neighbor_ids(tile.tile_id)
 	var neighbors_text := ", ".join(neighbors) if neighbors.size() > 0 else "None"
 	var unit_hint := ""
+	# Ficha de mapa en el tile (mejora boca abajo / energia)
+	var map_token = GameState.get_token_on_tile(tile)
+	if map_token != null:
+		unit_hint += "\nContiene: %s" % map_token.get_display_text()
 	if tile.occupying_unit is Unit:
 		var u = tile.occupying_unit
 		unit_hint = "\nUnit on tile: %s (Player %d)" % [u.unit_data.display_name, u.owner_player_id]
@@ -147,6 +151,15 @@ func update_unit_info(active_unit, p_unit = null) -> void:
 		tile_text,
 		u.current_tile.elevation if u.current_tile else 0
 	]
+	# Mejoras y Energy (reglas GA Upgrades/Energy)
+	var upg := ""
+	if u.shield_upgrades > 0:
+		upg += "%d Shield (%d act)  " % [u.shield_upgrades, u.shields_active]
+	if u.speed_upgrades > 0:
+		upg += "%d Speed  " % u.speed_upgrades
+	if u.strength_upgrades > 0:
+		upg += "%d Strength  " % u.strength_upgrades
+	info += "\nMejoras: %s| Energy: %d" % [upg if upg != "" else "-", u.energy]
 	# Engagement (regla GA): adyacente a enemigo a la misma elevacion.
 	if u.is_engaged():
 		info += "\n[color=#ff9040]ENGAGED (debe atacar en melee)[/color]"

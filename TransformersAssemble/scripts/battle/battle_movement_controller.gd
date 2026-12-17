@@ -84,8 +84,9 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 		hex_grid.selected_tile.set_selected(true)
 
 func show_movement_range(active_unit) -> void:
-	# Advance opcional: hasta 3 hex, coste TL 0.
-	_show_range(active_unit, 3, HexTile.TileState.MOVEMENT, movement_range_tiles)
+	# Advance opcional: 3 hex base + Speed Upgrades de la unidad (regla GA).
+	var adv_range: int = 3 + active_unit.speed_upgrades
+	_show_range(active_unit, adv_range, HexTile.TileState.MOVEMENT, movement_range_tiles)
 
 func show_dash_range(active_unit) -> void:
 	# Dash: acción principal, 2 hex, coste TL 2.
@@ -203,7 +204,18 @@ func finish_move(active_unit) -> void:
 	is_moving = false
 	move_path.clear()
 	if active_unit:
-		scene.mode_label.text = "Movimiento listo. %s puede atacar o pasar (Enter)." % (active_unit.unit_data.display_name if active_unit.unit_data else "Unidad")
+		# Regla GA: al TERMINAR el movimiento en un hex con ficha, se recoge.
+		var pickup_text := ""
+		if active_unit.current_tile:
+			var token = GameState.get_token_on_tile(active_unit.current_tile)
+			if token != null:
+				var result = token.collect()
+				active_unit.collect_token(result)
+				pickup_text = " Recoge: %s." % ("Energía" if result == "energy" else "mejora " + result.capitalize())
+		scene.mode_label.text = "Movimiento listo. %s puede atacar o pasar (Enter).%s" % [
+			active_unit.unit_data.display_name if active_unit.unit_data else "Unidad",
+			pickup_text
+		]
 		scene.status_label.text = "Movimiento completado. Clic en enemigo en rango para atacar, o Enter para terminar activacion."
 		scene._update_unit_info(active_unit)
 		hex_grid.select_tile(active_unit.current_tile)

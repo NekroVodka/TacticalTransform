@@ -32,6 +32,8 @@ var _units_acted_in_space: Array[Unit] = []
 var objective_tiles: Array[HexTile] = []
 # Garrisons del escenario (regla GA 14.3).
 var garrisons: Array[Garrison] = []
+# Fichas de mapa: mejoras boca abajo y Energy (reglas GA Upgrades/Energy).
+var map_tokens: Array[MapToken] = []
 
 func _ready() -> void:
 	add_log("Partida iniciada. Phase %d, Timeline %d" % [phase, current_timeline_space])
@@ -56,6 +58,10 @@ func reset_for_new_battle() -> void:
 		if is_instance_valid(g):
 			g.queue_free()
 	garrisons.clear()
+	for token in map_tokens:
+		if is_instance_valid(token):
+			token.queue_free()
+	map_tokens.clear()
 	add_log("Nueva batalla. Phase %d, Timeline %d" % [phase, current_timeline_space])
 
 # --- Registro de unidades ---
@@ -88,6 +94,28 @@ func unregister_garrison(garrison: Garrison) -> void:
 	if garrison == null:
 		return
 	garrisons.erase(garrison)
+
+## --- Registro de fichas de mapa (mejoras / Energy) ---
+
+func register_map_token(token: MapToken) -> void:
+	if token == null or not is_instance_valid(token):
+		return
+	if not map_tokens.has(token):
+		map_tokens.append(token)
+
+func unregister_map_token(token: MapToken) -> void:
+	if token == null:
+		return
+	map_tokens.erase(token)
+
+## Ficha de mapa en un tile concreto (null si no hay).
+func get_token_on_tile(tile) -> MapToken:
+	if tile == null:
+		return null
+	for token in map_tokens:
+		if is_instance_valid(token) and token.current_tile == tile:
+			return token
+	return null
 
 # --- Limpieza de referencias muertas ---
 
