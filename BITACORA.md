@@ -488,3 +488,18 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 **Pendiente (núcleos siguientes):**
 - **D-2**: ventanas de respuesta en combate ([Before/After Attack Roll], [After Combat Damage]) con el orden de ataque del documento de simulación + Ghost Step con selector de destino.
 - **D-3**: cartas Attack (coste TL, un uso) cuando lleguen sus datos + estados (Fracture/Slow/Disarm).
+
+---
+
+## Entrada 024 - 2026-12-17 | Fix mano de cartas + hover de efectos + glosario (HUD)
+
+**Bug reportado por el usuario:** "las cartas al usarse se gastan; no he podido usar una carta infinitamente".
+
+**Causa raíz:** `refresh_hand` RECONSTRUÍA los botones en cada refresco (queue_free + lambdas sobre la variable de bucle). Esa combinación crea carreras (botones vivos y muertos coexistiendo un frame) y hace frágil el clic: la carta parecía desaparecer/dejar de funcionar. El código de datos nunca borraba cartas de la mano (Command/Response son ilimitadas por regla).
+
+**Fix:** botones de mano **persistentes** (se crean UNA vez en `setup`), actualizando solo texto/visibilidad; el índice va fijado con `bind()` (sin capturas de bucle). Imposible que una carta "se gaste" por la UI.
+
+**Mejoras de HUD (lo que pedía el usuario):**
+- **Hover en carta de la mano** → panel bajo los botones con el efecto completo (nombre, tipo Command/Response, texto original de la carta, notas de "pendiente D-2/D-3" o "requiere 3+ rescates"), igual que al pasar el ratón por una unidad.
+- **Botón "Cartas"** en la barra superior → abre/cierra un **glosario** con las 12 cartas conocidas y su efecto.
+- Pendiente reconocido: la HUD general es poco intuitiva → revisión de layout/accesibilidad como núcleo propio cuando cierre D-2.

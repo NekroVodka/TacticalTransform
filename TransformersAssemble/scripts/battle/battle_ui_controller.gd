@@ -19,6 +19,14 @@ var _timeline_bar: HBoxContainer
 var _combat_log_label: RichTextLabel
 var _objectives_label: RichTextLabel
 var _hand_box: HBoxContainer
+var _hand_buttons: Array = []
+var _hand_title: Label
+var _hand_info_label: RichTextLabel
+var _cards_button: Button
+var _cards_panel: PanelContainer
+var _cards_label: RichTextLabel
+# Unidad activa de la última refrescada (para el hover de cartas).
+var _last_active_unit = null
 var _timeline_space_boxes := []
 var _timeline_built := false
 
@@ -42,6 +50,11 @@ func setup(scene: Node) -> void:
 	_combat_log_label = scene.get_node("%CombatLogLabel")
 	_objectives_label = scene.get_node("%ObjectivesLabel")
 	_hand_box = scene.get_node("%HandBox")
+	_hand_info_label = scene.get_node("%HandInfoLabel")
+	_cards_button = scene.get_node("%CardsButton")
+	_cards_panel = scene.get_node("%CardsPanel")
+	_cards_label = scene.get_node("%CardsLabel")
+	_build_hand_buttons()
 
 func setup_initial_ui() -> void:
 	_controls_label.text = "LMB: select/move/attack/rescue | Space: Dash (2 TL) | T: Energize (2 TL) | Enter: pass | Esc: cancel Dash | RMB drag: orbit | MMB drag: pan | WASD: pan | Q/E: rotate | Wheel/R/F: zoom"
@@ -195,31 +208,90 @@ func update_vp_display() -> void:
 		return
 	_title_label.text = "TACTICAL BOARD   |   VP: %d - %d" % [GameState.vp_player_1, GameState.vp_player_2]
 
-## Mano del jugador activo: cartas clicables (Command/Response gratis y sin
-## límite de usos; el tooltip muestra el efecto original de la carta).
-func refresh_hand(active_unit) -> void:
-	if _hand_box == null:
+## Crea los botones de mano UNA sola vez (persistentes). Así no hay carreras
+## con queue_free ni lambdas sobre variables de bucle: el índice va fijado
+## con bind() y el botón no se destruye nunca.
+func _build_hand_buttons() -> void:
+	if _hand_box == null or not _hand_buttons.is_empty():
 		return
-	for child in _hand_box.get_children():
-		child.queue_free()
+	_hand_title = Label.new()
+	_hand_title.add_theme_font_size_override("font_size", 14)
+	_hand_box.add_child(_hand_title)
+	for i in range(GameState.HAND_MAX):
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(235, 34)
+		button.visible = false
+		button.pressed.connect(_scene.play_card_from_hand.bind(i))
+		button.mouse_entered.connect(_on_hand_card_hover.bind(i))
+		_hand_box.add_child(button)
+		_hand_buttons.append(button)
+
+## Hover sobre una carta de la mano: muestra el efecto completo (igual que
+## pasar el ratón por una unidad).
+func _on_hand_card_hover(i: int) -> void:
+	if _hand_info_label == null or _last_active_unit == null:
+		return
+	var hand = GameState.get_hand(_last_active_unit.owner_player_id)
+	if i < 0 or i >= hand.size():
+		return
+	var card = hand[i]
+	if card == null:
+		return
+	var type_text = "Command" if card.effect_type == "command" else "Response"
+	var extra = ""
+	if card.effect_type == "response":
+		extra = "\n[i]Se jugara en las ventanas de combate (nucleo D-2).[/i]"
+	elif card.effect_kind == "move" or card.effect_kind == "fracture":
+		extra = "\n[i]Efecto pendiente de implementar (nucleo D-2/D-3).[/i]"
+	elif card.condition_rescues > 0:
+		extra = "\n[i]Requiere %d+ Guarniciones rescatadas.[/i]" % card.condition_rescues
+	_hand_info_label.text = "[b]%s[/b] (%s)\n%s%s" % [card.display_name, type_text, card.effect_text, extra]
+
+## Mano del jugador activo: actualiza los botones persistentes (no los destruye).
+## Command/Response son gratis y sin límite de usos: NUNCA salen de la mano.
+func refresh_hand(active_unit) -> void:
+	if _hand_buttons.is_empty():
+		return
+	_last_active_unit = active_unit
+	for button in _hand_buttons:
+		button.visible = false
 	if active_unit == null:
+		if _hand_title != null:
+			_hand_title.text = ""
 		return
 	var player_id = active_unit.owner_player_id
 	var hand = GameState.get_hand(player_id)
-	var title := Label.new()
-	title.text = "Mano J%d:" % player_id
-	title.add_theme_font_size_override("font_size", 14)
-	_hand_box.add_child(title)
+	if _hand_title != null:
+		_hand_title.text = "Mano J%d:" % player_id
 	for i in range(hand.size()):
+		if i >= _hand_buttons.size():
+			break
 		var card = hand[i]
 		if card == null:
 			continue
-		var button := Button.new()
+		var button = _hand_buttons[i]
 		button.text = card.get_short_text()
-		button.custom_minimum_size = Vector2(235, 34)
 		button.tooltip_text = card.effect_text
-		button.pressed.connect(func(): _scene.play_card_from_hand(i))
-		_hand_box.add_child(button)
+		button.visible = true
+
+## Glosario de cartas: lista las 12 cartas conocidas con su efecto original.
+func fill_cards_glossary() -> void:
+	if _cards_label == null:
+		return
+	var text = "[b]Glosario de cartas (12 conocidas)[/b]\n"
+	var db = TacticsCardData.build_database()
+	for card_id in db.keys():
+		var card = db[card_id]
+		var type_text = "Command" if card.effect_type == "command" else "Response"
+		text += "\n[b]%s[/b] (%s): %s" % [card.display_name, type_text, card.effect_text]
+	text += "\n\n[i]Command/Response: gratis y sin limite de usos (no salen de la mano). Las cartas Attack (coste TL, un uso) se anadiran cuando lleguen sus datos.[/i]"
+	_cards_label.text = text
+
+## Muestra/oculta el glosario de cartas (botón "Cartas" de la barra superior).
+func toggle_cards_glossary() -> void:
+	if _cards_panel == null:
+		return
+	_cards_panel.visible = not _cards_panel.visible
 
 ## Panel de objetivos siempre visible: VP de ambos jugadores + estado de cada
 ## objetivo (fichas de color por duenio: J1 rojo, J2 morado, neutro gris).

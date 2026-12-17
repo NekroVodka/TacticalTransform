@@ -26,6 +26,7 @@ const BattleTurnControllerScript = preload("res://scripts/battle/battle_turn_con
 @onready var back_button: Button = %BackButton
 @onready var reset_camera_button: Button = %ResetCameraButton
 @onready var toggle_coords_button: Button = %ToggleCoordsButton
+@onready var cards_button: Button = %CardsButton
 @onready var dash_button: Button = %DashButton
 var ui_controller = null
 var input_controller = null
@@ -238,11 +239,13 @@ func _ready() -> void:
 	_initialize_board_state()
 	_apply_faction_theme_to_ui()
 	_configure_ui_mouse_filters()
+	ui_controller.fill_cards_glossary()
 
 func _connect_signals() -> void:
 	back_button.pressed.connect(_on_back_pressed)
 	reset_camera_button.pressed.connect(_on_reset_camera_pressed)
 	toggle_coords_button.pressed.connect(_on_toggle_coords_pressed)
+	cards_button.pressed.connect(_on_cards_pressed)
 	dash_button.pressed.connect(_on_dash_pressed)
 
 	# Señales del grid
@@ -774,6 +777,9 @@ func _on_reset_camera_pressed() -> void:
 func _on_toggle_coords_pressed() -> void:
 	hex_grid.show_coordinates = not hex_grid.show_coordinates
 	ui_controller.set_toggle_coords_text(hex_grid.show_coordinates)
+
+func _on_cards_pressed() -> void:
+	ui_controller.toggle_cards_glossary()
 
 func _on_dash_pressed() -> void:
 	# Dash como acción principal (2 TL, 2 hex). Misma ruta que la tecla Espacio.

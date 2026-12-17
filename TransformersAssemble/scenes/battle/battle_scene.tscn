@@ -133,6 +133,12 @@ custom_minimum_size = Vector2(130, 36)
 layout_mode = 2
 text = "Reset Camera"
 
+[node name="CardsButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=1387271985]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+text = "Cartas"
+
 [node name="BackButton" type="Button" parent="UI/HUDMargin/RootVBox/TopBar" unique_id=1387271984]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 36)
@@ -218,6 +224,13 @@ layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
+[node name="HandInfoLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/HandPanel" unique_id=175204022]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+text = "Pasa el ratón por encima de una carta para ver su efecto completo."
+fit_content = true
+
 [node name="ObjectivesPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204010]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
@@ -229,6 +242,19 @@ layout_mode = 2
 bbcode_enabled = true
 text = "VP y objetivos..."
 fit_content = true
+
+[node name="CardsPanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204023]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+
+[node name="CardsLabel" type="RichTextLabel" parent="UI/HUDMargin/RootVBox/CardsPanel" unique_id=175204024]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+text = "Glosario de cartas..."
+scroll_active = true
 
 [node name="TimelinePanel" type="PanelContainer" parent="UI/HUDMargin/RootVBox" unique_id=175204001]
 unique_name_in_owner = true
