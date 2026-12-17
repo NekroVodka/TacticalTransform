@@ -533,6 +533,14 @@ func _show_movement_range() -> void:
 			var gdist := combat_system.hex_distance(active_unit.current_tile, g.current_tile)
 			if gdist <= _get_attack_range():
 				attack_tiles.append(g.current_tile)
+	# Garrisons ALIADOS adyacentes: rescatables (regla GA 14.3)
+	var rescue_tiles: Array[HexTile] = []
+	for g in GameState.garrisons:
+		if is_instance_valid(g) and g.is_alive() and g.owner_player_id == active_unit.owner_player_id and g.current_tile:
+			var gdist := combat_system.hex_distance(active_unit.current_tile, g.current_tile)
+			if gdist == 1:
+				rescue_tiles.append(g.current_tile)
+	hex_grid.highlight_tiles(rescue_tiles, HexTile.TileState.RESCUE)
 	hex_grid.highlight_tiles(attack_tiles, HexTile.TileState.ATTACK)
 	hex_grid.select_tile(active_unit.current_tile)
 
@@ -582,6 +590,12 @@ func _update_actions_hud_text() -> void:
 		parts.append("Attack")
 		parts.append("Dash (Space)")
 		parts.append("Energize (T, 2 TL)")
+	# Rescate disponible: Garrison aliado adyacente (regla GA 14.3)
+	for g in GameState.garrisons:
+		if is_instance_valid(g) and g.is_alive() and g.owner_player_id == active_unit.owner_player_id and g.current_tile:
+			if combat_system.hex_distance(active_unit.current_tile, g.current_tile) == 1:
+				parts.append("Rescate (clic en Garrison, 2 TL)")
+				break
 	parts.append("Pass (Enter)")
 	var weapon_line := "Armas: -"
 	if active_unit != null and active_unit.unit_data != null and not active_unit.unit_data.weapons.is_empty():

@@ -27,7 +27,7 @@ var objective_owner: int = 0
 var objective_vp: int = 0
 
 # --- Visual/state ---
-enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, DASH, ATTACK, BLOCKED, OCCUPIED, OBJECTIVE }
+enum TileState { NORMAL, HOVER, SELECTED, MOVEMENT, DASH, ATTACK, RESCUE, BLOCKED, OCCUPIED, OBJECTIVE }
 
 var current_state: TileState = TileState.NORMAL
 var base_state: TileState = TileState.NORMAL  # state to return to when not hovered/selected
@@ -55,6 +55,7 @@ var state_colors: Dictionary = {
 	TileState.MOVEMENT: Color(0.20, 0.90, 0.45, 0.35),
 	TileState.DASH: Color(0.95, 0.60, 0.15, 0.45),
 	TileState.ATTACK: Color(0.95, 0.25, 0.25, 0.35),
+	TileState.RESCUE: Color(0.30, 0.80, 0.95, 0.45),
 	TileState.BLOCKED: Color(0.40, 0.10, 0.10, 0.30),
 	TileState.OCCUPIED: Color(0.25, 0.45, 0.95, 0.30),
 	TileState.OBJECTIVE: Color(0.95, 0.70, 0.10, 0.35),

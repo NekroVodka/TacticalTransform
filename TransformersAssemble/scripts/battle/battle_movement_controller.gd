@@ -69,9 +69,9 @@ func _show_range(active_unit, max_range, state, registry) -> void:
 		if t == origin:
 			continue
 		if t.is_occupied:
-			# Un Garrison ALIADO no bloquea: su tile sí es destino valido.
-			if not (t.occupying_unit is Garrison and t.occupying_unit.owner_player_id == owner_id):
-				continue
+			# Los tiles con Garrison no son destino (no se apila); pasar por
+			# ALIADOS sí se permite (build_simple_path), por ENEMIGOS no.
+			continue
 		if not t.is_passable:
 			continue
 		var path = build_simple_path(origin, t, max_range, jumping, owner_id)

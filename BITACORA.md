@@ -451,4 +451,18 @@ Barrido secuencial 1,2,2,3,3,3,4,4,5... con alternancia P1<->P2 en cada espacio,
 - `battle_scene.gd`: spawn de 11 fichas (E08, F06, F07, G05, H05, I09, J08, K07, K08 = mejoras; F05, I05 = energia); tecla **T** = Energize (E estaba ocupada por la camara); `begin_activation()` al activar; HUD de acciones muestra "Advance (N hex)" y "Energize (T, 2 TL)".
 - `battle_ui_controller.gd`: tarjeta de unidad con linea "Mejoras: N Shield (M act) / Speed / Strength | Energy: K"; info de tile muestra "Contiene: Mejora (boca abajo) / Energia".
 
-**Pendiente validar en Godot 4.7.2:** 11 fichas visibles; recogida al TERMINAR movimiento (no al pasar); mejora aleatoria revelada; escudos bloquean dano y se gastan/giran; Advance mas largo con Speed; Energize con T; dados extra con Strength. Siguiente nucleo: Tactics Cards (ya con Upgrades/Energy funcionando).
+**Pendiente validar en Godot 4.7.2:** 11 fichas visibles; recogida al TERMINAR movimiento (no al pasar); mejora aleatoria revelada; escudos bloquean dano y se gastan/giran; Advance mas largo con Speed; Energize con T; datos extra con Strength. Siguiente nucleo: Tactics Cards (ya con Upgrades/Energy funcionando).
+
+---
+
+## Entrada 022 - 2026-12-17 | Garrisons: revision de reglas + cue de rescate
+
+**Revision contra el manual** (seccion Garrisons del reglamento):
+- "Each Garrison has a single hit point and can be attacked in the same way as an enemy unit... Once defeated, remove it from the board and gain two victory points." OK implementado.
+- "To rescue a Garrison, a player must spend two Timeline while their active unit is adjacent... Once Rescued, remove the Garrison from the board and gain two victory points." OK implementado.
+- "Garrisons enemigos bloquean LoS, movimiento y causan Engagement igual que una unidad enemiga, aunque no cuentan como unidades para efectos que exijan unidad." OK implementado (la disputa de objetivos solo cuenta unidades).
+
+**Lo que faltaba (feedback del usuario):** no habia NINGUN indicador de que un Garrison aliado adyacente era rescatable.
+- `hex_tile.gd`: nuevo estado `RESCUE` (color cian) en el enum y en `state_colors`.
+- `battle_scene.gd`: `_show_movement_range` resalta en cian los Garrisons ALIADOS adyacentes; HUD de acciones anade "Rescate (clic en Garrison, 2 TL)" cuando esta disponible.
+- `battle_movement_controller.gd`: los tiles con Garrison ya no son destino de movimiento (evita apilar unidad sobre garrison); pasar por ALIADOS sigue permitido, por ENEMIGOS no.
